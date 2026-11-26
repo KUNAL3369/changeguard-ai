@@ -2,9 +2,9 @@
 
 ## Current state
 - Milestone: M2 (owner approved M1 only)
-- Last completed ticket: T09 (normalized_string evaluator; committed on `m2-evaluation-core`, not pushed)
-- Next ticket: M2 T10 (numeric evaluator, Decimal + tolerance)
-- Note: PR #1 is MERGED on GitHub as true merge commit `36ab80b`; local `main` now matches `origin/main`. Branch `m2-evaluation-core` was pushed to origin by the owner after T08 (`2848add`); the T09 commit is local only.
+- Last completed ticket: T10 (numeric evaluator; committed on `m2-evaluation-core`, NOT pushed)
+- Next ticket: M2 T11 (date evaluator — owner will ask yes/no questions first because `03/04/2026` is ambiguous)
+- Notes: PR #1 merged (`36ab80b`) and PR #2 merged (`87804f8`, contains T07+T08+CI; CI run `45822928737` succeeded in 40s). `m2-evaluation-core` on origin is at `d37baf2` (T09, pushed after verification); the T10 commit exists locally only. Git email is now `kunal.prabhakar3369@gmail.com`; earlier commits keep `kunal@example.com`.
 
 ## Verified facts (only things actually run and seen on 2026-11-24)
 - `docker info` → Docker Desktop Server 29.7.2 active and healthy
@@ -55,13 +55,36 @@
 
 ## Verified facts added 2026-11-26 (T09)
 - `uv run pytest -v` → `107 passed, 2 warnings in 27.38s` (was 69 after T08; +38 tests).
-- `uv run pytest --collect-only -q` → per-file: `test_core_boundary` 4, `test_core_types` 9, `test_db` 2, `test_evaluators` 62, `test_health` 5, `test_logging_redaction` 10, `test_normalizers` 15 (sum 107).
+- `uv run pytest --collect-only -q` → per-file (CORRECTED 2026-11-26 by re-running the collector; the T09 report's "test_evaluators 62 / test_logging_redaction 10" were both miscounts): `test_core_boundary` 4, `test_core_types` 9, `test_db` 2, `test_evaluators` 61, `test_health` 5, `test_logging_redaction` 11, `test_normalizers` 15 (sum 107).
 - `uv run ruff check .` → `All checks passed!`
 - New `backend/app/core/normalizers.py`: `normalize_text(value, *, case_sensitive)` = NFC → `" ".join(value.split())` → optional `casefold()`; raises `TypeError` on non-`str`; idempotent (test).
 - `evaluate_field` dispatches `normalized_string` after the unchanged S0–S3 rules: non-`str` on either side → `type_mismatch` (no `str()` coercion); otherwise normalize both and compare → pass or `value_mismatch`.
 - `FieldSpec.case_sensitive: bool = True` (existing constructions unchanged); `FieldResult.normalized_expected` / `normalized_actual` default `None` and are recorded on pass and on value mismatch; `EVALUATOR_VERSION` still `"0.1.0"`.
 - Non-ASCII test input written as `\u` escapes (e.g. `"Cafe\u0301"`), so source stays ASCII-safe.
 - Known limits documented in `docs/EVALUATION_ENGINE.md`: punctuation/dash variants are significant; zero-width characters are not removed.
+
+## Verified facts added 2026-11-26 (STEP 0 count investigation)
+- **No test was ever lost.** `git log --oneline --follow -- backend/tests/test_logging_redaction.py` shows the file last changed in
+  `2380aed` (T03, an ancestor of `ce65d1f`); `git diff ce65d1f HEAD --stat -- backend/tests/test_logging_redaction.py` is empty.
+  The file currently has **11** test functions (the audit's 11), and they all pass.
+- Correct per-file counts at the 107-test state: boundary 4, types 9, db 2, **evaluators 61**, health 5, **logging 11**, normalizers 15.
+- T08 reconciliation: the T08 report's "41 tests" was the *total* new tests (`69 − 28`), split as 38 in `test_evaluators.py`,
+  1 in `test_core_types.py` (actual_state default) and 2 in `test_core_boundary.py` (float guard + its synthetic self-test).
+  The T09 report then wrote "39 T08 evaluator tests" and a "62/10" table — both were my arithmetic errors, not lost tests.
+  Baseline check: 28 = boundary 2 + types 8 + db 2 + health 5 + logging 11.
+- `git config user.email` set to `kunal.prabhakar3369@gmail.com` (commits before this still show `kunal@example.com`; left as-is).
+- PR #2 (`m2-evaluation-core` → `main`) is **MERGED** (merge commit `87804f8`, 2026-11-26T12:48Z); CI run `45822928737` on that PR **succeeded in 40s**.
+- T09 was pushed to origin (`2848add..d37baf2`) after the verification run, as instructed by the owner.
+
+## Verified facts added 2026-11-26 (T10)
+- `uv run pytest -v` → **173 passed**, 2 warnings (T09 state was 107; T10 adds 66 tests: 39 in `test_evaluators.py`, 27 in `test_normalizers.py`).
+- `uv run pytest --collect-only -q` → per-file: `test_core_boundary` 4, `test_core_types` 9, `test_db` 2, `test_evaluators` 100, `test_health` 5, `test_logging_redaction` 11, `test_normalizers` 42 (sum 173).
+- `uv run ruff check .` → `All checks passed!`
+- New in `normalizers.py`: `NumericParseError(ValueError)` with `.reason`, and `parse_decimal(value)` accepting `int`/finite `Decimal`/`str` (US format) only; `bool` and `float` rejected; never returns NaN/Infinity.
+- `FieldSpec.tolerance: Decimal = Decimal("0")` with `__post_init__` rejecting non-Decimal, non-finite and negative tolerances; `FailureReason.TOLERANCE_EXCEEDED` added; `EVALUATOR_VERSION` unchanged (`0.1.0`).
+- `evaluate_field` dispatches `numeric` after the unchanged S0–S3 rules: actual `bool`/`float`/other non-scalar → `type_mismatch`, unparseable actual → `unparseable`, unparseable/`float`/`bool` expected → `ValueError` (dataset bug; T22 validates at creation), comparison `abs(a-e) <= tolerance` (inclusive) inside `decimal.localcontext(prec=60)`; Decimals recorded in `normalized_*`, `score=None`.
+- The old T08 test expecting `NotImplementedError` for `numeric` now uses `DATE` (still unimplemented before T11) so "unimplemented never silently passes" stays covered.
+- A `""` actual reaches `unparseable` only with `required=False`; with `required=True` the empty gate returns `empty` first (both cases tested).
 
 ## Open questions / blockers
 - See OPEN items in docs/DECISIONS.md
@@ -118,3 +141,12 @@
 - New `tests/test_normalizers.py` (15) and 23 `normalized_*` tests in `tests/test_evaluators.py`; all non-ASCII written as `\u` escapes.
 - Updated `docs/EVALUATION_ENGINE.md` (rules, NFC rationale, known limits), `docs/DECISIONS.md` (ADR-037..040, O8 normalized_string closed), `docs/PROGRESS.md`, `docs/BACKLOG.md`.
 - Verified: 107 passed, ruff clean, collect-only per-file counts recorded above. One local commit; no push (the owner had already pushed T08 themselves).
+
+### 2026-11-26 (STEP 0 count investigation + T10 numeric)
+- STEP 0 (no code changes): `test_logging_redaction.py` still has its original **11** tests — `git log --follow` shows its last change was `2380aed` (T03) and `git diff ce65d1f HEAD --stat -- <file>` is empty. Nothing was deleted or renamed, so no restore commit was needed. The T08/T09 count discrepancies were reporting arithmetic errors on my side (documented in the verified-facts section), now corrected in this file.
+- Set `git config user.email` to `kunal.prabhakar3369@gmail.com` (old commits keep `kunal@example.com`); pushed T09 as instructed (`2848add..d37baf2`); PR #2 merged as `87804f8` with a green CI run.
+- Implemented `parse_decimal`/`NumericParseError` in `app/core/normalizers.py` (US format only, no NaN/Infinity) and the `numeric` dispatch in `evaluate_field` with inclusive tolerance in a 60-digit local Decimal context.
+- Added `FieldSpec.tolerance` (rejects non-Decimal/non-finite/negative) and `FailureReason.TOLERANCE_EXCEEDED`; score stays `None`; Decimals recorded in `normalized_*`.
+- Retargeted the old `NotImplementedError` test from `numeric` to `date` (T11) so "unimplemented never silently passes" stays covered.
+- Updated `EVALUATION_ENGINE.md` (numeric rules + rejected formats + casefold known limit), `DECISIONS.md` (ADR-041..044, O8 numeric closed), `PROGRESS.md`, `BACKLOG.md`.
+- Verified: 173 passed; ruff clean; per-file counts 4/9/2/100/5/11/42 = 173. One local commit for T10; not pushed; T11 not started.

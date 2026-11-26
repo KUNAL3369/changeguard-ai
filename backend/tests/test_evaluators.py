@@ -1,3 +1,5 @@
+import decimal
+
 import pytest
 
 from app.core.evaluators import evaluate_field
@@ -46,11 +48,12 @@ def test_evaluate_field_null_state_with_value_raises_value_error() -> None:
 
 
 def test_unimplemented_evaluator_raises_not_implemented() -> None:
-    with pytest.raises(NotImplementedError, match="numeric"):
+    # DATE (T11) is still unimplemented; it must never silently pass.
+    with pytest.raises(NotImplementedError, match="date"):
         evaluate_field(
-            "10000.00",
-            "10000.00",
-            _spec(EvaluatorType.NUMERIC),
+            "2026-01-31",
+            "2026-01-31",
+            _spec(EvaluatorType.DATE, field_path="invoice_date"),
             actual_state=ValueState.PRESENT,
         )
 
@@ -786,17 +789,366 @@ def test_normalized_carries_spec_severity_and_evaluator_type() -> None:
         assert result.field_path == "vendor_name"
 
 
-def test_normalized_numeric_evaluator_still_raises_not_implemented() -> None:
-    spec = FieldSpec(
-        field_path="total_amount",
+# --- numeric (T10) ----------------------------------------------------------
+
+
+def _numspec(
+    *,
+    required: bool = True,
+    tolerance: str = "0",
+    severity: Severity = Severity.MEDIUM,
+    field_path: str = "total_amount",
+) -> FieldSpec:
+    return FieldSpec(
+        field_path=field_path,
         evaluator_type=EvaluatorType.NUMERIC,
-        severity=Severity.MEDIUM,
+        severity=severity,
+        required=required,
+        tolerance=decimal.Decimal(tolerance),
     )
 
-    with pytest.raises(NotImplementedError, match="numeric"):
+
+def test_numeric_equal_string_values_pass() -> None:
+    result = evaluate_field(
+        "1180.50",
+        "1180.50",
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is True
+    assert result.failure_reason is None
+
+
+@pytest.mark.parametrize(
+    ("expected", "actual"),
+    [
+        ("1,180.50", "1180.50"),
+        ("1180.5", "1180.50"),
+        ("1,000", "1000"),
+        ("-1,234.50", "-1234.5"),
+        ("+5", "5"),
+    ],
+)
+def test_numeric_equivalent_formats_pass(expected: str, actual: str) -> None:
+    result = evaluate_field(
+        expected,
+        actual,
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is True
+    assert result.failure_reason is None
+
+
+def test_numeric_int_actual_passes() -> None:
+    result = evaluate_field(
+        "1180.50",
+        1180,
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.TOLERANCE_EXCEEDED
+
+    matching = evaluate_field(
+        "1180",
+        1180,
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+    assert matching.passed is True
+    assert matching.normalized_actual == decimal.Decimal("1180")
+
+
+def test_numeric_decimal_actual_passes() -> None:
+    result = evaluate_field(
+        decimal.Decimal("1180.50"),
+        decimal.Decimal("1180.50"),
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is True
+    assert result.normalized_expected == decimal.Decimal("1180.50")
+    assert result.normalized_actual == decimal.Decimal("1180.50")
+
+
+def test_numeric_sign_handling() -> None:
+    result = evaluate_field(
+        "-50.00",
+        "-50.00",
+        _numspec(field_path="adjustment"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is True
+
+
+def test_numeric_difference_within_tolerance_passes() -> None:
+    result = evaluate_field(
+        "100.00",
+        "100.01",
+        _numspec(tolerance="0.02"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is True
+    assert result.failure_reason is None
+
+
+def test_numeric_difference_exactly_at_tolerance_passes_inclusively() -> None:
+    result = evaluate_field(
+        "1200.00",
+        "1200.02",
+        _numspec(tolerance="0.02"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is True
+    assert result.failure_reason is None
+
+
+def test_numeric_difference_above_tolerance_fails_tolerance_exceeded() -> None:
+    result = evaluate_field(
+        "1200.00",
+        "1200.03",
+        _numspec(tolerance="0.02"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.TOLERANCE_EXCEEDED
+    assert result.normalized_expected == decimal.Decimal("1200.00")
+    assert result.normalized_actual == decimal.Decimal("1200.03")
+
+
+def test_numeric_zero_tolerance_requires_exact_match() -> None:
+    passing = evaluate_field(
+        "10.00",
+        "10",
+        _numspec(tolerance="0"),
+        actual_state=ValueState.PRESENT,
+    )
+    failing = evaluate_field(
+        "10.00",
+        "10.01",
+        _numspec(tolerance="0"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert passing.passed is True
+    assert failing.passed is False
+    assert failing.failure_reason is FailureReason.TOLERANCE_EXCEEDED
+
+
+def test_numeric_negative_tolerance_rejected() -> None:
+    with pytest.raises(ValueError, match="tolerance must be >= 0"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance=decimal.Decimal("-0.01"),
+        )
+
+
+def test_numeric_bool_actual_fails_type_mismatch() -> None:
+    result = evaluate_field(
+        "1",
+        True,
+        _numspec(field_path="quantity"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.TYPE_MISMATCH
+
+
+def test_numeric_float_actual_fails_type_mismatch() -> None:
+    result = evaluate_field(
+        "1180.50",
+        1180.5,
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.TYPE_MISMATCH
+    assert result.normalized_actual is None
+
+
+def test_numeric_absent_actual_fails_missing() -> None:
+    result = evaluate_field(
+        "1180.50",
+        None,
+        _numspec(),
+        actual_state=ValueState.ABSENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.MISSING
+
+
+def test_numeric_explicit_null_actual_fails_missing() -> None:
+    result = evaluate_field(
+        "1180.50",
+        None,
+        _numspec(),
+        actual_state=ValueState.NULL,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.MISSING
+
+
+def test_numeric_expected_null_and_absent_optional_passes() -> None:
+    result = evaluate_field(
+        None,
+        None,
+        _numspec(required=False, field_path="discount"),
+        actual_state=ValueState.ABSENT,
+    )
+
+    assert result.passed is True
+    assert result.failure_reason is None
+
+
+def test_numeric_required_empty_string_fails_empty_before_parsing() -> None:
+    result = evaluate_field(
+        "1.00",
+        "   ",
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.EMPTY
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "abc",
+        "$1,180.50",
+        "USD 100",
+        "1e3",
+        "1.180,50",
+        "(100.00)",
+        "12%",
+        "NaN",
+        "Infinity",
+        "-Infinity",
+        "1,18,000",
+        "1,18",
+        "",
+    ],
+)
+def test_numeric_unparseable_actual_fails_unparseable(bad: str) -> None:
+    result = evaluate_field(
+        "1180.50",
+        bad,
+        _numspec(required=False),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.UNPARSEABLE
+    assert result.normalized_actual is None
+
+
+def test_numeric_empty_string_with_required_fails_empty_not_unparseable() -> None:
+    result = evaluate_field(
+        "1180.50",
+        "",
+        _numspec(required=True),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.EMPTY
+
+
+def test_numeric_huge_values_do_not_round_silently() -> None:
+    huge = "1" + "0" * 30  # 10**30
+
+    matching = evaluate_field(
+        huge,
+        10**30,
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+    off_by_one = evaluate_field(
+        huge,
+        f"{huge[:-1]}1",
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert matching.passed is True
+    assert off_by_one.passed is False
+    assert off_by_one.failure_reason is FailureReason.TOLERANCE_EXCEEDED
+
+
+def test_numeric_unparseable_expected_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="invalid numeric expected value"):
         evaluate_field(
-            "10000.00",
-            "10000.00",
-            spec,
+            "not-a-number",
+            "10",
+            _numspec(),
             actual_state=ValueState.PRESENT,
         )
+
+
+def test_numeric_float_expected_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="invalid numeric expected value"):
+        evaluate_field(
+            10.5,
+            "10.5",
+            _numspec(),
+            actual_state=ValueState.PRESENT,
+        )
+
+
+def test_numeric_bool_expected_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="invalid numeric expected value"):
+        evaluate_field(
+            True,
+            "1",
+            _numspec(field_path="quantity"),
+            actual_state=ValueState.PRESENT,
+        )
+
+
+def test_numeric_records_decimal_normalized_values() -> None:
+    passing = evaluate_field(
+        "1,180.50",
+        "1180.50",
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+    failing = evaluate_field(
+        "1200.00",
+        "1200.03",
+        _numspec(tolerance="0.02"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert passing.normalized_expected == decimal.Decimal("1180.50")
+    assert passing.normalized_actual == decimal.Decimal("1180.50")
+    assert failing.normalized_expected == decimal.Decimal("1200.00")
+    assert failing.normalized_actual == decimal.Decimal("1200.03")
+
+
+def test_numeric_carries_spec_severity_and_evaluator_type() -> None:
+    spec = _numspec(severity=Severity.CRITICAL, field_path="total_amount")
+
+    passing = evaluate_field("100.00", "100.00", spec, actual_state=ValueState.PRESENT)
+    failing = evaluate_field("100.00", "101.00", spec, actual_state=ValueState.PRESENT)
+
+    for result in (passing, failing):
+        assert result.severity is Severity.CRITICAL
+        assert result.evaluator_type is EvaluatorType.NUMERIC
+        assert result.field_path == "total_amount"
+        assert result.score is None

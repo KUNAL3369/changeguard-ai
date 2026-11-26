@@ -6,7 +6,9 @@ that is not implemented yet raises ``NotImplementedError`` instead of
 silently passing.
 """
 
-from app.core.normalizers import normalize_text
+import decimal
+
+from app.core.normalizers import NumericParseError, normalize_text, parse_decimal
 from app.core.types import (
     EvaluatorType,
     FailureReason,
@@ -105,6 +107,8 @@ def evaluate_field(
             return _evaluate_required(expected, actual, spec, actual_state)
         case EvaluatorType.NORMALIZED_STRING:
             return _evaluate_normalized_string(expected, actual, spec, actual_state)
+        case EvaluatorType.NUMERIC:
+            return _evaluate_numeric(expected, actual, spec, actual_state)
         case _:
             raise NotImplementedError(
                 f"evaluator not implemented: {spec.evaluator_type.value}"
@@ -229,4 +233,68 @@ def _evaluate_normalized_string(
         failure_reason=None if passed else FailureReason.VALUE_MISMATCH,
         normalized_expected=normalized_expected,
         normalized_actual=normalized_actual,
+    )
+
+
+def _evaluate_numeric(
+    expected: object | None,
+    actual: object | None,
+    spec: FieldSpec,
+    actual_state: ValueState,
+) -> FieldResult:
+    """Compare amounts as ``Decimal`` with an inclusive tolerance (never float).
+
+    The expected value comes from the dataset: if it cannot be parsed the
+    dataset itself is wrong, so this raises ``ValueError`` (T22 must reject
+    such specs at dataset creation). The actual value comes from the model
+    output: bad types fail ``type_mismatch``, unparseable strings fail
+    ``unparseable``. Parsed Decimals are recorded on pass and on tolerance
+    failure; score stays ``None`` (D4).
+    """
+    try:
+        expected_decimal = parse_decimal(expected)
+    except NumericParseError as exc:
+        raise ValueError(
+            f"invalid numeric expected value for field {spec.field_path!r}: {exc}"
+        ) from exc
+
+    if (
+        isinstance(actual, bool)
+        or isinstance(actual, float)
+        or not isinstance(actual, int | decimal.Decimal | str)
+    ):
+        return _build_result(
+            spec,
+            expected,
+            actual,
+            actual_state,
+            passed=False,
+            failure_reason=FailureReason.TYPE_MISMATCH,
+        )
+    try:
+        actual_decimal = parse_decimal(actual)
+    except NumericParseError:
+        return _build_result(
+            spec,
+            expected,
+            actual,
+            actual_state,
+            passed=False,
+            failure_reason=FailureReason.UNPARSEABLE,
+        )
+
+    with decimal.localcontext() as ctx:
+        ctx.prec = 60  # large amounts must not round silently
+        difference = abs(actual_decimal - expected_decimal)
+        passed = difference <= spec.tolerance
+
+    return _build_result(
+        spec,
+        expected,
+        actual,
+        actual_state,
+        passed=passed,
+        failure_reason=None if passed else FailureReason.TOLERANCE_EXCEEDED,
+        normalized_expected=expected_decimal,
+        normalized_actual=actual_decimal,
     )

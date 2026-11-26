@@ -42,6 +42,7 @@ class FailureReason(StrEnum):
     SCHEMA_INVALID = "schema_invalid"
     RULE_FAILED = "rule_failed"
     EVIDENCE_UNVERIFIED = "evidence_unverified"
+    TOLERANCE_EXCEEDED = "tolerance_exceeded"
 
 
 class ValueState(StrEnum):
@@ -66,6 +67,17 @@ class FieldSpec:
     severity: Severity
     required: bool = True
     case_sensitive: bool = True
+    tolerance: Decimal = Decimal("0")
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.tolerance, Decimal):
+            raise ValueError(
+                f"tolerance must be a decimal.Decimal, got {type(self.tolerance).__name__}"
+            )
+        if not self.tolerance.is_finite():
+            raise ValueError("tolerance must be a finite Decimal")
+        if self.tolerance < Decimal("0"):
+            raise ValueError("tolerance must be >= 0")
 
 
 @dataclass(frozen=True, slots=True)

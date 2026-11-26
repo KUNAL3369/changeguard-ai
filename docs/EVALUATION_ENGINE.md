@@ -40,9 +40,21 @@ Ownership notes for later tickets:
   for both pass and value mismatch (normalization is transparent, principle 3). Score is `None`.
   **Known limits:** punctuation and dash variants are significant (`Acme Ltd.` ≠ `Acme Ltd`, en dash ≠ hyphen) and
   zero-width characters (e.g. U+200B) are NOT treated as whitespace and are NOT removed — both are expected differences until
-  a future ticket decides otherwise.
-- **numeric**: parse to `Decimal`. Accept thousands separators with "." as decimal point by default; strip currency symbols only if configured;
-  unparseable → fail with reason. Pass if `abs(a-e) <= tolerance` (tolerance is a Decimal string in spec). Never use float. (proposed)
+  a future ticket decides otherwise. Also: `casefold()` runs after NFC, so for a small number of characters the folded string
+  may no longer be in NFC form (unverified, low risk; no code change — document only, ADR-044).
+- **numeric** (T10, confirmed in O8): runs after the presence/state rules above. Uses `parse_decimal` (`backend/app/core/normalizers.py`),
+  which accepts `int` (never `bool`), finite `Decimal`, and `str` only; a `float` reaching this evaluator means the model JSON was not
+  parsed with `parse_float=Decimal`, so it fails `type_mismatch` (as do `bool` and any other type). String format: surrounding whitespace
+  trimmed, optional `+`/`-` sign, digits with optional **US** 3-digit thousands grouping (`1,180.50`), `.` as decimal separator.
+  **Rejected as `unparseable`** (actual) / `ValueError` (expected — a dataset bug, validated by T22 at dataset creation): currency
+  symbols/codes, exponent notation (`1e3`), European grouping (`1.180,50`), accounting negatives (`(100.00)`), `12%`, `NaN`,
+  `Infinity`, empty string, and misplaced/mis-grouped commas (`1,18`, `1,000,000,0000`). `parse_decimal` never returns a
+  non-finite value.
+  Comparison: `abs(actual - expected) <= spec.tolerance`, **inclusive**, evaluated inside `decimal.localcontext()` with `prec=60`
+  so large amounts never round silently; `FieldSpec.tolerance: Decimal = Decimal("0")` (negative or non-finite tolerance → `ValueError`).
+  Failure reasons: `type_mismatch`, `unparseable`, or new `tolerance_exceeded`. Score stays `None` (D4); the parsed Decimals are
+  recorded as `normalized_expected`/`normalized_actual` on pass and on tolerance failure. T25/T27 must parse model JSON with
+  `parse_float=Decimal` so floats never reach this evaluator.
 - **date**: normalize to ISO `YYYY-MM-DD`. Default accepted: ISO, `D Mon YYYY`, `Month D, YYYY`. Slash formats (`03/04/2026`) require explicit
   `day_first` in spec; otherwise fail as "ambiguous date". (proposed)
 - **required**: present and non-empty.

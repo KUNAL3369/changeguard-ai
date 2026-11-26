@@ -1,6 +1,8 @@
+import decimal
+
 import pytest
 
-from app.core.normalizers import normalize_text
+from app.core.normalizers import NumericParseError, normalize_text, parse_decimal
 
 
 def test_identical_string_passes_through() -> None:
@@ -83,3 +85,91 @@ def test_normalize_text_is_idempotent() -> None:
 def test_normalize_text_rejects_non_str() -> None:
     with pytest.raises(TypeError, match="expects str"):
         normalize_text(42, case_sensitive=True)  # type: ignore[arg-type]
+
+
+# --- parse_decimal (T10) ----------------------------------------------------
+
+
+def test_parse_decimal_int_is_exact() -> None:
+    assert parse_decimal(1234) == decimal.Decimal("1234")
+    assert parse_decimal(0) == decimal.Decimal(0)
+
+
+def test_parse_decimal_decimal_passthrough() -> None:
+    value = decimal.Decimal("1180.50")
+
+    assert parse_decimal(value) is value
+
+
+def test_parse_decimal_accepts_us_string_formats() -> None:
+    assert parse_decimal("1,180.50") == decimal.Decimal("1180.50")
+    assert parse_decimal("1180.5") == decimal.Decimal("1180.5")
+    assert parse_decimal("1,000") == decimal.Decimal("1000")
+    assert parse_decimal("-1,234.50") == decimal.Decimal("-1234.50")
+    assert parse_decimal("+5") == decimal.Decimal("5")
+    assert parse_decimal("   42  ") == decimal.Decimal("42")
+
+
+def test_parse_decimal_rejects_bool() -> None:
+    with pytest.raises(NumericParseError, match="bool"):
+        parse_decimal(True)
+
+
+def test_parse_decimal_rejects_float() -> None:
+    with pytest.raises(NumericParseError, match="parse_float=Decimal"):
+        parse_decimal(10.5)
+
+
+def test_parse_decimal_rejects_non_finite_decimal() -> None:
+    with pytest.raises(NumericParseError, match="NaN and Infinity"):
+        parse_decimal(decimal.Decimal("NaN"))
+    with pytest.raises(NumericParseError, match="NaN and Infinity"):
+        parse_decimal(decimal.Decimal("Infinity"))
+
+
+def test_parse_decimal_rejects_other_types() -> None:
+    for value in (None, [], {}):
+        with pytest.raises(NumericParseError, match="unsupported type"):
+            parse_decimal(value)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "abc",
+        "$1,180.50",
+        "USD 100",
+        "1e3",
+        "1E3",
+        "1.180,50",
+        "(100.00)",
+        "12%",
+        "NaN",
+        "Infinity",
+        "-Infinity",
+        "1,18,000",
+        "1,18",
+        "1,000,000,0000",
+        "",
+        "1 000",
+        "1,,000",
+        "--5",
+    ],
+)
+def test_parse_decimal_rejects_bad_strings(text: str) -> None:
+    with pytest.raises(NumericParseError):
+        parse_decimal(text)
+
+
+def test_parse_decimal_error_carries_short_reason() -> None:
+    with pytest.raises(NumericParseError) as excinfo:
+        parse_decimal("abc")
+
+    assert excinfo.value.reason
+    assert len(excinfo.value.reason) < 200
+
+
+def test_parse_decimal_result_is_always_finite() -> None:
+    parsed = parse_decimal("0.000000000000000000000000001")
+
+    assert parsed.is_finite()
