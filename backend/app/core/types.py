@@ -41,7 +41,9 @@ class FailureReason(StrEnum):
     AMBIGUOUS = "ambiguous"
     SCHEMA_INVALID = "schema_invalid"
     RULE_FAILED = "rule_failed"
+    INPUTS_UNAVAILABLE = "inputs_unavailable"
     EVIDENCE_UNVERIFIED = "evidence_unverified"
+    TOLERANCE_EXCEEDED = "tolerance_exceeded"
 
 
 class ValueState(StrEnum):
@@ -50,6 +52,11 @@ class ValueState(StrEnum):
     PRESENT = "present"
     ABSENT = "absent"
     NULL = "null"
+
+
+class DateOrder(StrEnum):
+    DMY = "dmy"
+    MDY = "mdy"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +72,36 @@ class FieldSpec:
     evaluator_type: EvaluatorType
     severity: Severity
     required: bool = True
+    case_sensitive: bool = True
+    tolerance: Decimal = Decimal("0")
+    date_order: DateOrder | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.tolerance, Decimal):
+            raise ValueError(
+                f"tolerance must be a decimal.Decimal, got {type(self.tolerance).__name__}"
+            )
+        if not self.tolerance.is_finite():
+            raise ValueError("tolerance must be a finite Decimal")
+        if self.tolerance < Decimal("0"):
+            raise ValueError("tolerance must be >= 0")
+        if self.date_order is not None and not isinstance(self.date_order, DateOrder):
+            raise ValueError("date_order must be a DateOrder or None")
+
+
+@dataclass(frozen=True, slots=True)
+class RuleSpec:
+    rule: str
+    tolerance: Decimal
+    severity: Severity
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.tolerance, Decimal)
+            or not self.tolerance.is_finite()
+            or self.tolerance < Decimal("0")
+        ):
+            raise ValueError("rule tolerance must be a finite, nonnegative Decimal")
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +117,9 @@ class FieldResult:
     severity: Severity = Severity.MEDIUM
     evidence: Evidence | None = None
     evaluator_version: str = EVALUATOR_VERSION
+    normalized_expected: object | None = None
+    normalized_actual: object | None = None
+    detail: str | None = None
 
     def __post_init__(self) -> None:
         if not self.passed and self.failure_reason is None:

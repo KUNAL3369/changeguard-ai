@@ -1,0 +1,10 @@
+# Never send the host virtualenv (Windows binaries) or caches into the build.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+**/.env
+**/.env.*
+!**/.env.example

@@ -79,6 +79,8 @@ changeguard-ai/
 │   └── SAMPLE_DATA.md
 └── backend/
     ├── pyproject.toml
+    ├── Dockerfile
+    ├── .dockerignore
     ├── alembic.ini
     ├── alembic/
     │   ├── env.py
@@ -138,6 +140,42 @@ cd backend && uv run ruff check .
 # Format
 cd backend && uv run ruff format .
 ```
+
+### Local Docker verification and development
+
+Both profiles use a disposable PostgreSQL 16 instance on a private network with no host database
+port. Set a dedicated local `CHANGEGUARD_LOCAL_DB_PASSWORD` for the profiles. Use a new random
+value intended only for this database. The backend generates its application key at container
+startup. The existing `db` service and host-Python workflow continue to use their existing
+configuration.
+
+Complete the initial local .env setup above so Compose can parse the default db service.
+For example, in PowerShell:
+
+```powershell
+$env:CHANGEGUARD_LOCAL_DB_PASSWORD = [Guid]::NewGuid().ToString("N")
+docker compose --profile verify build verify
+docker compose --profile verify run --rm verify
+```
+
+The verification image includes a snapshot of the source and frozen dependencies. It runs
+Alembic, Ruff, and pytest without mounting the host backend. Build again after source or
+dependency changes. To run only the sample-data tests from the built image, use
+`docker compose --profile verify run --rm verify pytest -v tests/test_sample_data.py`.
+
+For live reload, use Docker Compose **2.22.0 or later** with the same local database password:
+
+```bash
+docker compose --profile dev watch dev
+```
+
+The API listens on `http://127.0.0.1:8001`. Compose Watch syncs backend files into the container
+and excludes local environment files. `.env.example` remains a shareable template. Use Watch
+for edits on Windows and rebuild the image when dependencies change.
+
+The two profiles share the disposable database within a Compose project. Stop it once you have
+finished using both profiles with `docker compose stop profile-db`. Its temporary database storage
+is cleared when the service stops. Keep persistent development data in the existing `db` service.
 
 ### Health Endpoints
 

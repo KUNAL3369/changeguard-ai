@@ -11,6 +11,7 @@ from app.core.types import (
     FailureReason,
     FieldResult,
     FieldSpec,
+    RuleSpec,
     Severity,
     ValueState,
 )
@@ -123,3 +124,54 @@ def test_field_result_actual_state_defaults_to_present() -> None:
     )
 
     assert result.actual_state is ValueState.PRESENT
+
+
+def test_field_spec_tolerance_rejects_str() -> None:
+    with pytest.raises(ValueError, match="decimal.Decimal"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance="0.02",
+        )
+
+
+def test_field_spec_tolerance_rejects_float() -> None:
+    with pytest.raises(ValueError, match="decimal.Decimal"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance=0.02,
+        )
+
+
+def test_field_spec_tolerance_rejects_nan() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance=Decimal("NaN"),
+        )
+
+
+def test_field_spec_tolerance_rejects_infinity() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance=Decimal("Infinity"),
+        )
+
+
+def test_field_spec_rejects_plain_string_date_order() -> None:
+    with pytest.raises(ValueError, match="date_order"):
+        FieldSpec("invoice_date", EvaluatorType.DATE, Severity.HIGH, date_order="dmy")
+
+
+@pytest.mark.parametrize("tolerance", [Decimal("-0.01"), Decimal("NaN"), Decimal("Infinity"), 0.02])
+def test_rule_spec_rejects_invalid_tolerance(tolerance: object) -> None:
+    with pytest.raises(ValueError, match="finite, nonnegative Decimal"):
+        RuleSpec("subtotal_plus_tax_equals_total", tolerance, Severity.HIGH)

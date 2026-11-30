@@ -1,10 +1,13 @@
 # Progress Log (update at the end of every session)
 
 ## Current state
-- Milestone: M2 (owner approved M1 only)
-- Last completed ticket: T08 (exact + required evaluators; committed on `m2-evaluation-core`, not pushed)
-- Next ticket: M2 T09 (normalized_string evaluator + tests)
-- Note: PR #1 is MERGED on GitHub as true merge commit `36ab80b`; local `main` now matches `origin/main`. Unpushed local commits on `m2-evaluation-core`: docs, `6b994dc` (T07), `fea4d42` (CI), plus the T08 commit.
+- Milestone: M2 evaluation core implemented and verified. Technical Lead approval remains pending.
+- Last completed ticket: T17, deterministic synthetic invoices and binary checkout protection (`47ac3c0`).
+- Next step: Technical Lead review of M2.
+- Notes: PR #1 (`36ab80b`) and PR #2 (`87804f8`) merged previously. M2 ticket commits are on `m2-evaluation-core`.
+- Local verification uses a built snapshot and disposable PostgreSQL. Rebuild before verifying changed code or dependencies.
+- The local dev profile uses Compose Watch to sync eligible backend files and reload the API on loopback.
+- Latest verified baseline (2026-11-30): 325 pytest cases passed and Ruff reported `All checks passed!`.
 
 ## Verified facts (only things actually run and seen on 2026-11-24)
 - `docker info` → Docker Desktop Server 29.7.2 active and healthy
@@ -53,6 +56,39 @@
 - `EVALUATOR_VERSION` remains `"0.1.0"` (D5); no float, no I/O, no clock in `app/core`.
 - No push; one local commit for T08 only.
 
+## Verified facts added 2026-11-26 (T09)
+- `uv run pytest -v` → `107 passed, 2 warnings in 27.38s` (was 69 after T08; +38 tests).
+- `uv run pytest --collect-only -q` → per-file (CORRECTED 2026-11-26 by re-running the collector; the T09 report's "test_evaluators 62 / test_logging_redaction 10" were both miscounts): `test_core_boundary` 4, `test_core_types` 9, `test_db` 2, `test_evaluators` 61, `test_health` 5, `test_logging_redaction` 11, `test_normalizers` 15 (sum 107).
+- `uv run ruff check .` → `All checks passed!`
+- New `backend/app/core/normalizers.py`: `normalize_text(value, *, case_sensitive)` = NFC → `" ".join(value.split())` → optional `casefold()`; raises `TypeError` on non-`str`; idempotent (test).
+- `evaluate_field` dispatches `normalized_string` after the unchanged S0–S3 rules: non-`str` on either side → `type_mismatch` (no `str()` coercion); otherwise normalize both and compare → pass or `value_mismatch`.
+- `FieldSpec.case_sensitive: bool = True` (existing constructions unchanged); `FieldResult.normalized_expected` / `normalized_actual` default `None` and are recorded on pass and on value mismatch; `EVALUATOR_VERSION` still `"0.1.0"`.
+- Non-ASCII test input written as `\u` escapes (e.g. `"Cafe\u0301"`), so source stays ASCII-safe.
+- Known limits documented in `docs/EVALUATION_ENGINE.md`: punctuation/dash variants are significant; zero-width characters are not removed.
+
+## Verified facts added 2026-11-26 (STEP 0 count investigation)
+- **No test was ever lost.** `git log --oneline --follow -- backend/tests/test_logging_redaction.py` shows the file last changed in
+  `2380aed` (T03, an ancestor of `ce65d1f`); `git diff ce65d1f HEAD --stat -- backend/tests/test_logging_redaction.py` is empty.
+  The file currently has **11** test functions (the audit's 11), and they all pass.
+- Correct per-file counts at the 107-test state: boundary 4, types 9, db 2, **evaluators 61**, health 5, **logging 11**, normalizers 15.
+- T08 reconciliation: the T08 report's "41 tests" was the *total* new tests (`69 − 28`), split as 38 in `test_evaluators.py`,
+  1 in `test_core_types.py` (actual_state default) and 2 in `test_core_boundary.py` (float guard + its synthetic self-test).
+  The T09 report then wrote "39 T08 evaluator tests" and a "62/10" table — both were my arithmetic errors, not lost tests.
+  Baseline check: 28 = boundary 2 + types 8 + db 2 + health 5 + logging 11.
+- `git config user.email` set to `kunal.prabhakar3369@gmail.com` (commits before this still show `kunal@example.com`; left as-is).
+- PR #2 (`m2-evaluation-core` → `main`) is **MERGED** (merge commit `87804f8`, 2026-11-26T12:48Z); CI run `45822928737` on that PR **succeeded in 40s**.
+- T09 was pushed to origin (`2848add..d37baf2`) after the verification run, as instructed by the owner.
+
+## Verified facts added 2026-11-26 (T10)
+- `uv run pytest -v` → **173 passed**, 2 warnings (T09 state was 107; T10 adds 66 tests: 39 in `test_evaluators.py`, 27 in `test_normalizers.py`).
+- `uv run pytest --collect-only -q` → per-file: `test_core_boundary` 4, `test_core_types` 9, `test_db` 2, `test_evaluators` 100, `test_health` 5, `test_logging_redaction` 11, `test_normalizers` 42 (sum 173).
+- `uv run ruff check .` → `All checks passed!`
+- New in `normalizers.py`: `NumericParseError(ValueError)` with `.reason`, and `parse_decimal(value)` accepting `int`/finite `Decimal`/`str` (US format) only; `bool` and `float` rejected; never returns NaN/Infinity.
+- `FieldSpec.tolerance: Decimal = Decimal("0")` with `__post_init__` rejecting non-Decimal, non-finite and negative tolerances; `FailureReason.TOLERANCE_EXCEEDED` added; `EVALUATOR_VERSION` unchanged (`0.1.0`).
+- `evaluate_field` dispatches `numeric` after the unchanged S0–S3 rules: actual `bool`/`float`/other non-scalar → `type_mismatch`, unparseable actual → `unparseable`, unparseable/`float`/`bool` expected → `ValueError` (dataset bug; T22 validates at creation), comparison `abs(a-e) <= tolerance` (inclusive) inside `decimal.localcontext(prec=60)`; Decimals recorded in `normalized_*`, `score=None`.
+- The old T08 test expecting `NotImplementedError` for `numeric` now uses `DATE` (still unimplemented before T11) so "unimplemented never silently passes" stays covered.
+- A `""` actual reaches `unparseable` only with `required=False`; with `required=True` the empty gate returns `empty` first (both cases tested).
+
 ## Open questions / blockers
 - See OPEN items in docs/DECISIONS.md
 - Python version: 3.12 (decided for O4)
@@ -100,3 +136,78 @@
 - Adjusted existing tests: fixture now sets `actual_state=ABSENT` where `actual=None`; added default-state assertion; narrowed the AST float guard (D7) and added its synthetic self-test.
 - Documented signature and D1/D2 rules in `docs/EVALUATION_ENGINE.md`, decisions 031–036 in `docs/DECISIONS.md`, plus ownership notes for T13/T22/T25/T27 (absent-vs-null mapping, reject `required` + null expected, `parse_float=Decimal`, empty-string-to-null mapping must be explicit).
 - Verified: 69 passed; ruff clean. One local commit; no push.
+
+### 2026-11-26 (T09 normalized_string)
+- Added `app/core/normalizers.py` (`normalize_text`) with the approved O8 defaults: NFC, whitespace trim/collapse, optional `casefold()`; NFKC explicitly rejected (ADR-037).
+- Extended `evaluate_field` with a `normalized_string` case after the unchanged S0–S3 rules; type-strict (no `str()` coercion), records `normalized_expected`/`normalized_actual` on pass and value mismatch.
+- Added `FieldSpec.case_sensitive: bool = True`; kept `EVALUATOR_VERSION` at `0.1.0`.
+- New `tests/test_normalizers.py` (15) and 23 `normalized_*` tests in `tests/test_evaluators.py`; all non-ASCII written as `\u` escapes.
+- Updated `docs/EVALUATION_ENGINE.md` (rules, NFC rationale, known limits), `docs/DECISIONS.md` (ADR-037..040, O8 normalized_string closed), `docs/PROGRESS.md`, `docs/BACKLOG.md`.
+- Verified: 107 passed, ruff clean, collect-only per-file counts recorded above. One local commit; no push (the owner had already pushed T08 themselves).
+
+### 2026-11-26 (STEP 0 count investigation + T10 numeric)
+- STEP 0 (no code changes): `test_logging_redaction.py` still has its original **11** tests — `git log --follow` shows its last change was `2380aed` (T03) and `git diff ce65d1f HEAD --stat -- <file>` is empty. Nothing was deleted or renamed, so no restore commit was needed. The T08/T09 count discrepancies were reporting arithmetic errors on my side (documented in the verified-facts section), now corrected in this file.
+- Set `git config user.email` to `kunal.prabhakar3369@gmail.com` (old commits keep `kunal@example.com`); pushed T09 as instructed (`2848add..d37baf2`); PR #2 merged as `87804f8` with a green CI run.
+- Implemented `parse_decimal`/`NumericParseError` in `app/core/normalizers.py` (US format only, no NaN/Infinity) and the `numeric` dispatch in `evaluate_field` with inclusive tolerance in a 60-digit local Decimal context.
+- Added `FieldSpec.tolerance` (rejects non-Decimal/non-finite/negative) and `FailureReason.TOLERANCE_EXCEEDED`; score stays `None`; Decimals recorded in `normalized_*`.
+- Retargeted the old `NotImplementedError` test from `numeric` to `date` (T11) so "unimplemented never silently passes" stays covered.
+- Updated `EVALUATION_ENGINE.md` (numeric rules + rejected formats + casefold known limit), `DECISIONS.md` (ADR-041..044, O8 numeric closed), `PROGRESS.md`, `BACKLOG.md`.
+- Verified: 173 passed; ruff clean; per-file counts 4/9/2/100/5/11/42 = 173. One local commit for T10; not pushed; T11 not started.
+
+### 2026-11-27 (T05b local verification container, historical)
+- Added `backend/Dockerfile` (`python:3.12-slim` + `uv 0.11.26` copied from `ghcr.io/astral-sh/uv`; `uv sync --frozen` in two layers so dependencies are cached separately from source) and `backend/.dockerignore` (excludes `.venv`, caches, `*.egg-info`, `.env`).
+- Image env: `UV_PROJECT_ENVIRONMENT=/opt/venv` (venv outside `/app`, so the bind mount cannot hide it and the host `.venv` is never used), `PATH=/opt/venv/bin:$PATH` (so `alembic`/`ruff`/`pytest` resolve), `UV_FROZEN=1` (the `uv run alembic` call inside `tests/conftest.py` cannot rewrite `uv.lock`).
+- Added a profile-gated `verify` service to `docker-compose.yml`: builds `./backend`, `depends_on` `db` healthy, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, DB credentials from `.env`, shared fake `SECRET_KEY` (see `x-backend-env`, not a secret), bind mount `./backend:/app`, command `alembic upgrade head && ruff check . && pytest -v`.
+- First run failed with `sh: 1: alembic: not found` (exit 127) because `/opt/venv/bin` was not on `PATH`; fixed by adding it to `ENV PATH` and rebuilding.
+- Verified with `db` stopped beforehand: `docker compose --profile verify run --rm verify` started `changeguard-db`, waited for healthy, ran alembic, printed `All checks passed!`, then `173 passed, 2 warnings in 7.54s` — exit code 0.
+- Bind-mount proof: a file created on the host was readable at `/app/...` in the container, and `import app.core.types` resolved to `/app/app/core/types.py` (the mount, not site-packages).
+- Documented in `README.md` (one command, rebuild note, single-file test form), `docs/BACKLOG.md` (T05b), and the current-state block above. No application code changed; `173` tests and ruff results are unchanged.
+
+### 2026-11-28 (dev service: code updates inside Docker, historical)
+- Added a profile-gated `dev` service to `docker-compose.yml` so the API runs in Docker and host code edits take effect there without a rebuild.
+- Attempt 1 — bind mount + `uvicorn --reload`: the container saw host edits immediately (`tail -2 /app/app/main.py` showed the new line) but uvicorn never reloaded; Windows bind mounts do not deliver inotify events, so `--reload` is inert here. Reverted that file with `git checkout --`.
+- Attempt 2 — `develop.watch` with `action: sync+restart` alongside the bind mount: `docker compose watch` refused to start with `path 'D:\changeguard-ai\backend' also declared by a bind mount volume, this path won't be monitored!` and `none of the selected services is configured for watch` (exit 1).
+- Final — `dev` has no bind mount; `develop.watch: action: sync` copies `./backend` into `/app`, and uvicorn runs `--reload --reload-dir /app`. Writes into the container filesystem do raise inotify events.
+- Verified: `docker compose --profile dev watch` → `Watch enabled`; `/health` and `/ready` both 200. Appending a comment to `app/main.py` produced `Syncing service "dev" after 1 changes were detected` and `WARNING: WatchFiles detected changes in 'app/main.py'. Reloading...`, a new server process started, and the line was visible inside the container; `/health` stayed 200. Reverting the file produced the same sync + reload and `git status --short backend/app/main.py` was empty.
+- Consolidated the duplicated service environment into a top-level `x-backend-env` anchor (`SECRET_KEY: local-docker-not-a-secret`, fake local value) shared by `verify` and `dev`; `docker compose --profile dev --profile verify config --services` → `db`, `dev`, `verify`.
+- Cleanup: watch process stopped, `changeguard-dev-1` removed, `changeguard-db` left running and healthy. No application code changed; the 173-test suite is untouched.
+- Documented in `README.md` (watch command, why not a bind mount, rebuild rule) and `docs/BACKLOG.md` (T05b scope).
+
+### 2026-11-29 (T10b numeric hardening)
+- Both pending `FieldSpec` tolerance hardenings are **kept** and are now covered by tests: `test_field_spec_tolerance_rejects_str`, `..._rejects_float` (both expect `ValueError` matching `decimal.Decimal`), `..._rejects_nan`, `..._rejects_infinity` (both expect `ValueError` matching `finite`). Previously only the negative-tolerance guard had a test, so a refactor could have dropped the type/finiteness guards silently.
+- Rejected trailing and bare decimal points: `_AMOUNT_RE` fraction group changed from `(?:\\.(?P<frac>[0-9]*))?` to `(?:\\.(?P<frac>[0-9]+))?`. `"5."` and `".5"` are now `unparseable` instead of parsing as `5` / `0.5`. Added both strings to the `test_parse_decimal_rejects_bad_strings` parametrization and added evaluator-level coverage (`test_numeric_trailing_dot_actual_fails_unparseable_when_optional`).
+- Empty-string routing was verified, not changed: `required=True` routes `""` to `EMPTY` (presence gate runs before the numeric parser), optional routes it to `UNPARSEABLE`. This follows the ADR-034 ordering and is now recorded as ADR-045 instead of being implicit.
+- Added `test_numeric_nan_decimal_actual_fails_unparseable`, `test_numeric_infinity_decimal_actual_fails_unparseable` and `test_numeric_nan_expected_raises_value_error` (a `Decimal("NaN")` in the dataset is a `ValueError`, not a silently-passing comparison), plus `test_numeric_sub_cent_difference_above_tolerance_fails` (`1200.020000001` vs `1200.00` at tolerance `0.02`) and `test_numeric_decimal_expected_with_grouped_string_actual_passes`.
+- Docs: ADR-045 in `docs/DECISIONS.md`, the decimal-point rule in `docs/EVALUATION_ENGINE.md`, this entry and the current-state block.
+- Verified: `uv run pytest -q` → `185 passed, 2 warnings in 24.16s` (173 + 12 new); `uv run ruff check .` → `All checks passed!`. Per-file: boundary 4, types 13, db 2, evaluators 106, health 5, logging 11, normalizers 44 (sum 185). No application behavior changed beyond the decimal-point rule. Not committed.
+
+### 2026-11-30 (M2 evaluation core)
+
+| Ticket | Commit | Tests passed | Change |
+|---|---|---:|---|
+| T10b | `9b43a3c` | 185 | Numeric hardening and tolerance guard coverage |
+| T11 | `1cd5ada` | 234 | Date evaluator and ambiguity coverage |
+| T12 | `43cb25c` | 261 | JSON Schema and subtotal/tax/total case-level validation |
+| T13 | `aa3ed77` | 274 | Ordered case evaluation with field, schema, and rule results |
+| T14 | `dd8f41b` | 294 | Case and field regression classification with precedence coverage |
+| T15 | `37b373c` | 314 | Release policy and exact Decimal thresholds |
+| T16 | `0e730cd` | 321 | Deterministic Markdown and JSON reports with reviewed golden files |
+| T17 | `47ac3c0` | 325 | Reproducible 25-invoice dataset and binary checkout verification |
+
+The T17 Docker gate passed with 325 tests, zero failures, zero skips, and two dependency deprecation
+warnings. Ruff passed. The boundary suite and float guard passed with the full suite. Locked
+dependencies are jsonschema 4.26.0 (MIT, runtime), ReportLab 5.1.2 (BSD, dev), and pypdf 7.2.0
+(BSD-3-Clause, dev).
+
+Two independent generations matched the SHA-256 hashes of the 25 fixtures and ground truth.
+All 25 originals, staged blobs, checkout-filter outputs, and isolated checkout files matched after
+the approved scoped Git binary attribute. Visual review covered all 30 pages and every hard case.
+Poppler's local ArialUnicode and Symbol display-font warnings had no observed effect on rendering
+or text extraction. Starlette 0.37.2 still uses the deprecated multipart import and AnyIO
+BlockingPortal alias. The Technical Lead accepted these warnings as non-blocking.
+
+Final milestone verification on the Docker verification service collected 325 tests in 13 files. The verbose run passed all 325 tests in 10.38 seconds, with zero failures, zero skips, and the two warnings above. Ruff reported `All checks passed!`.
+
+### M2 integration infrastructure
+
+The optional Docker profiles now use a private, temporary PostgreSQL service with a dedicated local password. Verification runs from the built source snapshot without a host bind mount. Git, the build context, and Compose Watch exclude local environment files while retaining the example template. The original 173-test run above describes the earlier container configuration.

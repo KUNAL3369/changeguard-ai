@@ -39,6 +39,22 @@
 | 034 | D3: the `required` evaluator checks presence and non-empty only, never the value | Matches the EVALUATION_ENGINE definition; value correctness belongs to `exact` |
 | 035 | D4: `score = None` for exact/required | No invented partial-credit semantics; numeric (T10) defines score |
 | 036 | D5: `EVALUATOR_VERSION` stays `"0.1.0"`; bump at the first persisted run and on any later evaluator behavior change | No runs exist yet; the version exists so stored run results stay attributable |
+| 037 | `normalized_string` normalizes with **NFC**, not NFKC (T09, O8) | NFKC compatibility folding can change meaning (full-width, ligatures); the dataset must control what counts as equivalent. NFC alone fixes composed-vs-decomposed input |
+| 038 | Whitespace step = `" ".join(value.split())` (trims and collapses all Unicode whitespace incl. tabs, newlines, NBSP); punctuation, dash variants and zero-width characters are NOT normalized | Collapsing whitespace fixes LLM formatting noise; keeping punctuation/dashes/zero-width strict keeps normalization honest and explainable (documented known limits) |
+| 039 | `casefold()` runs last, only when `FieldSpec.case_sensitive` is `false` (default `true`); non-`str` on either side fails `type_mismatch` with no `str()` coercion | Casefold after NFC is deterministic (`Straße` == `STRASSE`); silent coercion would hide a real extraction type bug |
+| 040 | `FieldSpec.case_sensitive: bool = True` (default keeps existing constructions valid); `FieldResult.normalized_expected`/`normalized_actual` default `None` and are recorded on pass and on value mismatch | Principle 3: normalize transparently and show what was normalized; type mismatch records nothing because nothing was normalized |
+| 041 | `numeric` accepts `int`, finite `Decimal` or `str` only; `bool` and `float` fail `type_mismatch` (T10, O8) | `True` is an `int` in Python; a `float` means the model JSON was not parsed with `parse_float=Decimal`, which is a bug to surface, not to silently accept |
+| 042 | String amount format is US-only (sign, digits, `,XXX` grouping, `.` decimal point); currency symbols/codes, exponent notation, European grouping, accounting negatives, percent, `NaN`/`Infinity` and bad grouping are rejected by `NumericParseError` (`unparseable` for actual, `ValueError` for expected) | Wrong guesses silently misgrade money; the dataset expected value is a dataset bug so it must not be swallowed as a model failure. T22 validates expected numeric values at dataset creation; T25/T27 parse model JSON with `parse_float=Decimal` |
+| 043 | `FieldSpec.tolerance: Decimal = Decimal("0")`; negative/non-finite tolerance → `ValueError`; pass when `abs(actual-expected) <= tolerance` (inclusive) inside `decimal.localcontext(prec=60)`; new `FailureReason.TOLERANCE_EXCEEDED`; score stays `None`, Decimals recorded in `normalized_expected`/`normalized_actual` | Inclusive boundary is the standard money rule; 60-digit precision prevents silent rounding of large amounts; no invented score semantics (D4) |
+| 044 | Documented known limit, no code change: `normalize_text` applies `casefold()` after NFC, so a few rare characters may leave the folded string non-NFC | Reported as plausible but unverified and low risk; recording it beats pretending the pipeline is perfectly canonical |
+| 045 | T10b: trailing decimal point rejected (`5.` and `.5` are `unparseable`); both `FieldSpec` tolerance hardenings kept (non-`Decimal` and non-finite tolerance now covered by tests); empty-string routing confirmed (`required` → `EMPTY`, optional → `UNPARSEABLE`) | A trailing or bare decimal point is ambiguous formatting, not a valid amount, and accepting it would let `5.` compare equal to `5.0`; the tolerance guards are now tested so a refactor cannot drop them silently; the empty-string split follows the existing presence gate (ADR-034 ordering) |
+| 046 | T11 date parsing uses F1–F4, a fixed English month table, explicit DMY/MDY for numeric dates, and years 1900–2100. Expected dates are canonical ISO. | Makes ambiguous input deterministic and closes O8. The obsolete dispatch test moved from DATE to JSON_SCHEMA in T11 and now checks both cases of case-level rejection at the field entry point. |
+| 047 | Case-level checks reserve $ and $rule: paths. Results carry null expected and actual values with ABSENT state and optional detail. A missing expected key for a field spec raises ValueError. | Preserves the distinction between an omitted expected key and explicit null. |
+| 048 | jsonschema 4.26.0 is a runtime dependency for Draft 2020-12. The validator uses bundled resources, permits local fragments, and rejects remote $ref and $dynamicRef values. | Keeps validation deterministic and offline. |
+| 049 | Case-level $case rows classify missing cases before execution errors and carry no field result values. Succeeded pairs use field-level precedence, where a missing succeeded-side field precedes an execution error. | Prevents intentionally empty case-row fields from being classified as missing fields. |
+| 050 | Release policy always fails for zero candidate fields or missing results. Rate thresholds use exact Decimal multiplication. Baseline execution errors are visible and have no M2 policy gate. | Avoids vacuous passes. Baseline gating is deferred to M5. |
+| 051 | Synthetic fixtures live in backend/sample_data. ReportLab 5.1.2 and pypdf 7.2.0 are development dependencies. ReportLab invariant mode draws pages and pypdf writes them without date and document-ID metadata. | Docker verification and CI both see backend. SHA-256 comparisons verify the generated bytes. |
+| 052 | The approved scoped backend/sample_data/pdfs/.gitattributes declares PDFs binary. | Prevents Git text filters from rewriting PDF cross-reference offsets on checkout. |
 
 ## OPEN — ask the developer, do not decide silently
 | # | Question | Notes |
@@ -49,4 +65,10 @@
 | O5 | Stale-run recovery rule (re-queue vs fail) | Decide in worker ticket (T29) |
 | O6 | Max upload size (default 10 MB) | Assumption; confirm |
 | O7 | PDF text library (pdfplumber vs pypdf; PyMuPDF license) | Decide in T26 |
-| O8 | Exact normalization rules marked "(proposed)" in EVALUATION_ENGINE.md | Confirm in T08–T12 |
+| O8 | Evaluator normalization rules | **Closed.** Normalized string in ADR-037–040, numeric in ADR-041–045, and dates in ADR-046. |
+
+## Follow-up ownership
+
+- T22 must reject a required field with null expected and validate expected numeric and date values when creating dataset versions.
+- T25 and T27 must parse model output JSON with `parse_float=Decimal`. T27 maps an omitted key to `ABSENT` and explicit null to `NULL`.
+- M5 owns the decision on gating baseline execution errors. M2 reports them in `EXECUTION_ERROR` rows and baseline run statistics.
