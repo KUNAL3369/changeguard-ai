@@ -45,7 +45,8 @@ Ownership notes for later tickets:
 - **numeric** (T10, confirmed in O8): runs after the presence/state rules above. Uses `parse_decimal` (`backend/app/core/normalizers.py`),
   which accepts `int` (never `bool`), finite `Decimal`, and `str` only; a `float` reaching this evaluator means the model JSON was not
   parsed with `parse_float=Decimal`, so it fails `type_mismatch` (as do `bool` and any other type). String format: surrounding whitespace
-  trimmed, optional `+`/`-` sign, digits with optional **US** 3-digit thousands grouping (`1,180.50`), `.` as decimal separator.
+  trimmed, optional `+`/`-` sign, digits with optional **US** 3-digit thousands grouping (`1,180.50`), `.` as decimal separator
+  that must be followed by at least one digit (T10b: a trailing or bare decimal point such as `5.` or `.5` is rejected).
   **Rejected as `unparseable`** (actual) / `ValueError` (expected — a dataset bug, validated by T22 at dataset creation): currency
   symbols/codes, exponent notation (`1e3`), European grouping (`1.180,50`), accounting negatives (`(100.00)`), `12%`, `NaN`,
   `Infinity`, empty string, and misplaced/mis-grouped commas (`1,18`, `1,000,000,0000`). `parse_decimal` never returns a

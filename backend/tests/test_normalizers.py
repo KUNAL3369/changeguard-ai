@@ -154,6 +154,8 @@ def test_parse_decimal_rejects_other_types() -> None:
         "1 000",
         "1,,000",
         "--5",
+        "5.",
+        ".5",
     ],
 )
 def test_parse_decimal_rejects_bad_strings(text: str) -> None:

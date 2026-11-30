@@ -1152,3 +1152,73 @@ def test_numeric_carries_spec_severity_and_evaluator_type() -> None:
         assert result.evaluator_type is EvaluatorType.NUMERIC
         assert result.field_path == "total_amount"
         assert result.score is None
+
+
+def test_numeric_nan_decimal_actual_fails_unparseable() -> None:
+    result = evaluate_field(
+        "1180.50",
+        decimal.Decimal("NaN"),
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.UNPARSEABLE
+
+
+def test_numeric_infinity_decimal_actual_fails_unparseable() -> None:
+    result = evaluate_field(
+        "1180.50",
+        decimal.Decimal("Infinity"),
+        _numspec(),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.UNPARSEABLE
+
+
+def test_numeric_nan_expected_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="invalid numeric expected value"):
+        evaluate_field(
+            decimal.Decimal("NaN"),
+            "1.00",
+            _numspec(),
+            actual_state=ValueState.PRESENT,
+        )
+
+
+def test_numeric_sub_cent_difference_above_tolerance_fails() -> None:
+    result = evaluate_field(
+        "1200.00",
+        "1200.020000001",
+        _numspec(tolerance="0.02"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.TOLERANCE_EXCEEDED
+
+
+def test_numeric_decimal_expected_with_grouped_string_actual_passes() -> None:
+    result = evaluate_field(
+        decimal.Decimal("1200.00"),
+        "1,200.02",
+        _numspec(tolerance="0.02"),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is True
+    assert result.failure_reason is None
+
+
+def test_numeric_trailing_dot_actual_fails_unparseable_when_optional() -> None:
+    result = evaluate_field(
+        "10.00",
+        "5.",
+        _numspec(required=False),
+        actual_state=ValueState.PRESENT,
+    )
+
+    assert result.passed is False
+    assert result.failure_reason is FailureReason.UNPARSEABLE

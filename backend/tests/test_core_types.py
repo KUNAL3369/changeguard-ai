@@ -123,3 +123,43 @@ def test_field_result_actual_state_defaults_to_present() -> None:
     )
 
     assert result.actual_state is ValueState.PRESENT
+
+
+def test_field_spec_tolerance_rejects_str() -> None:
+    with pytest.raises(ValueError, match="decimal.Decimal"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance="0.02",
+        )
+
+
+def test_field_spec_tolerance_rejects_float() -> None:
+    with pytest.raises(ValueError, match="decimal.Decimal"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance=0.02,
+        )
+
+
+def test_field_spec_tolerance_rejects_nan() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance=Decimal("NaN"),
+        )
+
+
+def test_field_spec_tolerance_rejects_infinity() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        FieldSpec(
+            field_path="total_amount",
+            evaluator_type=EvaluatorType.NUMERIC,
+            severity=Severity.MEDIUM,
+            tolerance=Decimal("Infinity"),
+        )

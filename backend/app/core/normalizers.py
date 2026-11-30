@@ -28,10 +28,12 @@ class NumericParseError(ValueError):
 # US format only: optional sign, digits with optional 3-digit thousands
 # grouping, "." as decimal separator. Grouping must be exact: "1,180.50" and
 # "1,000,000" match, while "1000,000", "1,18,000", "1,18" and "1.180,50" do not.
+# A decimal point must be followed by at least one digit, so "5." and ".5" are
+# rejected (no trailing or bare decimal point).
 _AMOUNT_RE = re.compile(
     r"(?P<sign>[+-]?)"
     r"(?P<number>[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)"
-    r"(?:\.(?P<frac>[0-9]*))?"
+    r"(?:\.(?P<frac>[0-9]+))?"
 )
 
 

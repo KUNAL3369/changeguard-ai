@@ -2,9 +2,10 @@
 
 ## Current state
 - Milestone: M2 (owner approved M1 only)
-- Last completed ticket: T10 (numeric evaluator; committed on `m2-evaluation-core`, NOT pushed)
+- Last completed ticket: T10b (numeric hardening: trailing/bare decimal point rejected; tolerance guards covered by tests). T10 is committed on `m2-evaluation-core`, NOT pushed
 - Next ticket: M2 T11 (date evaluator — owner will ask yes/no questions first because `03/04/2026` is ambiguous)
 - Notes: PR #1 merged (`36ab80b`) and PR #2 merged (`87804f8`, contains T07+T08+CI; CI run `45822928737` succeeded in 40s). `m2-evaluation-core` on origin is at `d37baf2` (T09, pushed after verification); the T10 commit exists locally only. Git email is now `kunal.prabhakar3369@gmail.com`; earlier commits keep `kunal@example.com`.
+- Test baseline (2026-11-29): **185 passed**, ruff clean — boundary 4, types 13, db 2, evaluators 106, health 5, logging 11, normalizers 44. The `verify` container runs the same commands against this tree via the bind mount.
 
 ## Verified facts (only things actually run and seen on 2026-11-24)
 - `docker info` → Docker Desktop Server 29.7.2 active and healthy
@@ -150,3 +151,11 @@
 - Retargeted the old `NotImplementedError` test from `numeric` to `date` (T11) so "unimplemented never silently passes" stays covered.
 - Updated `EVALUATION_ENGINE.md` (numeric rules + rejected formats + casefold known limit), `DECISIONS.md` (ADR-041..044, O8 numeric closed), `PROGRESS.md`, `BACKLOG.md`.
 - Verified: 173 passed; ruff clean; per-file counts 4/9/2/100/5/11/42 = 173. One local commit for T10; not pushed; T11 not started.
+
+### 2026-11-29 (T10b numeric hardening)
+- Both pending `FieldSpec` tolerance hardenings are **kept** and are now covered by tests: `test_field_spec_tolerance_rejects_str`, `..._rejects_float` (both expect `ValueError` matching `decimal.Decimal`), `..._rejects_nan`, `..._rejects_infinity` (both expect `ValueError` matching `finite`). Previously only the negative-tolerance guard had a test, so a refactor could have dropped the type/finiteness guards silently.
+- Rejected trailing and bare decimal points: `_AMOUNT_RE` fraction group changed from `(?:\\.(?P<frac>[0-9]*))?` to `(?:\\.(?P<frac>[0-9]+))?`. `"5."` and `".5"` are now `unparseable` instead of parsing as `5` / `0.5`. Added both strings to the `test_parse_decimal_rejects_bad_strings` parametrization and added evaluator-level coverage (`test_numeric_trailing_dot_actual_fails_unparseable_when_optional`).
+- Empty-string routing was verified, not changed: `required=True` routes `""` to `EMPTY` (presence gate runs before the numeric parser), optional routes it to `UNPARSEABLE`. This follows the ADR-034 ordering and is now recorded as ADR-045 instead of being implicit.
+- Added `test_numeric_nan_decimal_actual_fails_unparseable`, `test_numeric_infinity_decimal_actual_fails_unparseable` and `test_numeric_nan_expected_raises_value_error` (a `Decimal("NaN")` in the dataset is a `ValueError`, not a silently-passing comparison), plus `test_numeric_sub_cent_difference_above_tolerance_fails` (`1200.020000001` vs `1200.00` at tolerance `0.02`) and `test_numeric_decimal_expected_with_grouped_string_actual_passes`.
+- Docs: ADR-045 in `docs/DECISIONS.md`, the decimal-point rule in `docs/EVALUATION_ENGINE.md`, this entry and the current-state block.
+- Verified: `uv run pytest -q` → `185 passed, 2 warnings in 24.16s` (173 + 12 new); `uv run ruff check .` → `All checks passed!`. Per-file: boundary 4, types 13, db 2, evaluators 106, health 5, logging 11, normalizers 44 (sum 185). No application behavior changed beyond the decimal-point rule. Not committed.

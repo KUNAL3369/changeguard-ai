@@ -13,6 +13,7 @@
 - [x] T08 exact + required evaluators + tests. Done: `evaluate_field(expected, actual, spec, *, actual_state)` in `backend/app/core/evaluators.py`; `ValueState`, `UNEXPECTED_VALUE`, `VALUE_MISMATCH`, `actual_state` added to core types; 69 tests passed + ruff clean on 2026-11-26 (evidence in PROGRESS.md); committed, not pushed.
 - [x] T09 normalized_string evaluator + tests. Done: `app/core/normalizers.py` (`normalize_text`: NFC → whitespace collapse → optional casefold) + type-strict `normalized_string` dispatch in `evaluate_field`; `FieldSpec.case_sensitive`, `FieldResult.normalized_expected/normalized_actual`; `107 passed` + `All checks passed!` (ruff) on 2026-11-26 (evidence in PROGRESS.md); committed, not pushed.
 - [x] T10 numeric evaluator (Decimal, tolerance) + boundary tests. Done: `parse_decimal` + `numeric` dispatch, `FieldSpec.tolerance`, `TOLERANCE_EXCEEDED`; ADR-041..043 close the numeric part of O8; `173 passed` + ruff clean on 2026-11-26 (evidence in PROGRESS.md); committed, not pushed.
+- [x] T10b numeric hardening. Done: trailing/bare decimal point (`5.`, `.5`) now `unparseable`; the non-`Decimal`/non-finite `FieldSpec.tolerance` guards have tests; empty-string routing confirmed (`required` to `EMPTY`, optional to `UNPARSEABLE`, ADR-045); NaN/Infinity actual to `UNPARSEABLE`, NaN expected to `ValueError`; `185 passed` + ruff clean on 2026-11-29.
 - T11 date evaluator + ambiguity tests.
 - T12 json_schema + custom_rule evaluators + tests.
 - T13 `evaluate_case` + tests.
