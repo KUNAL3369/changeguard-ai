@@ -14,6 +14,8 @@ SENSITIVE_PATTERNS: list[Pattern[str]] = [
     # Secret key patterns
     re.compile(r"(secret[\"']?\s*[:=]\s*[\"']?)[^\"'\s]+", re.IGNORECASE),
     re.compile(r"(api[_-]?key[\"']?\s*[:=]\s*[\"']?)[^\"'\s]+", re.IGNORECASE),
+    # Signed download links can be logged as URL arguments.
+    re.compile(r"(/api/v1/documents/[0-9a-f-]+/content\?)[^\s]+", re.IGNORECASE),
     # JWT tokens
     re.compile(r"(Bearer\s+)[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+"),
     # Generic key=value patterns where value looks like a secret
@@ -80,6 +82,8 @@ def setup_logging(log_level: str = "INFO") -> None:
         extra_secrets=[
             settings.secret_key,
             settings.postgres_password,
+            settings.supabase_jwt_secret.get_secret_value() if settings.supabase_jwt_secret else "",
+            settings.supabase_storage_key.get_secret_value() if settings.supabase_storage_key else "",
         ]
     )
 

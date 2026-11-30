@@ -209,3 +209,11 @@ def m3_headers(m3_settings):
         return {"Authorization": f"Bearer {token}"}
 
     return signed
+
+
+@pytest.fixture
+def local_storage(m3_settings, tmp_path):
+    m3_settings.storage_mode = "local"
+    m3_settings.storage_local_root = str(tmp_path)
+    m3_settings.secret_key = token_hex(24)
+    return tmp_path

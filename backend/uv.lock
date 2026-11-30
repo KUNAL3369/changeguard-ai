@@ -101,14 +101,15 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
+    { name = "pypdf" },
     { name = "python-dotenv" },
+    { name = "python-multipart" },
     { name = "sqlalchemy" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
 [package.dev-dependencies]
 dev = [
-    { name = "pypdf" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "reportlab" },
@@ -125,14 +126,15 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.8.*" },
     { name = "pydantic-settings", specifier = "==2.3.*" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10.1" },
+    { name = "pypdf", specifier = ">=7.2.0" },
     { name = "python-dotenv", specifier = "==1.0.*" },
+    { name = "python-multipart", specifier = ">=0.0.34,<0.1" },
     { name = "sqlalchemy", specifier = "==2.0.*" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.30.*" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pypdf", specifier = ">=7.2.0" },
     { name = "pytest", specifier = "==8.2.*" },
     { name = "pytest-asyncio", specifier = "==0.23.*" },
     { name = "reportlab", specifier = ">=5.1.2" },
