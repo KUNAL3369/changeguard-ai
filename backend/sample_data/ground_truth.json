@@ -1,0 +1,444 @@
+{
+  "dataset": {
+    "synthetic": true,
+    "seed": 20260101,
+    "generator": "backend/sample_data/generate_invoices.py",
+    "case_count": 25
+  },
+  "cases": [
+    {
+      "name": "inv-001",
+      "file": "pdfs/inv-001.pdf",
+      "layout": "A",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1042",
+        "vendor_name": "Alder Kestrel Ltd.",
+        "invoice_date": "2025-01-12",
+        "currency": "USD",
+        "subtotal": "1416.47",
+        "tax_amount": "254.96",
+        "total_amount": "1671.43"
+      }
+    },
+    {
+      "name": "inv-002",
+      "file": "pdfs/inv-002.pdf",
+      "layout": "A",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1043",
+        "vendor_name": "Brindle Lantern LLC",
+        "invoice_date": "2025-01-07",
+        "currency": "EUR",
+        "subtotal": "3489.47",
+        "tax_amount": "628.10",
+        "total_amount": "4117.57"
+      }
+    },
+    {
+      "name": "inv-003",
+      "file": "pdfs/inv-003.pdf",
+      "layout": "A",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1044",
+        "vendor_name": "Cinder Spruce Inc.",
+        "invoice_date": "2025-02-21",
+        "currency": "GBP",
+        "subtotal": "1902.47",
+        "tax_amount": "156.95",
+        "total_amount": "2059.42"
+      }
+    },
+    {
+      "name": "inv-004",
+      "file": "pdfs/inv-004.pdf",
+      "layout": "A",
+      "tags": [
+        "hard",
+        "competing_totals"
+      ],
+      "expected": {
+        "invoice_number": "INV-1045",
+        "vendor_name": "Dovetail Juniper Pvt Ltd",
+        "invoice_date": "2025-01-23",
+        "currency": "INR",
+        "subtotal": "4193.47",
+        "tax_amount": "754.82",
+        "total_amount": "4948.29"
+      }
+    },
+    {
+      "name": "inv-005",
+      "file": "pdfs/inv-005.pdf",
+      "layout": "A",
+      "tags": [
+        "normal",
+        "tax_free"
+      ],
+      "expected": {
+        "invoice_number": "INV-1046",
+        "vendor_name": "Ember Quill Supply Ltd.",
+        "invoice_date": "2026-06-09",
+        "currency": "USD",
+        "subtotal": "2504.47",
+        "tax_amount": null,
+        "total_amount": "2504.47"
+      }
+    },
+    {
+      "name": "inv-006",
+      "file": "pdfs/inv-006.pdf",
+      "layout": "B",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1047",
+        "vendor_name": "Foxglove Loom LLC",
+        "invoice_date": "2025-02-07",
+        "currency": "EUR",
+        "subtotal": "2056.47",
+        "tax_amount": "370.16",
+        "total_amount": "2426.63"
+      }
+    },
+    {
+      "name": "inv-007",
+      "file": "pdfs/inv-007.pdf",
+      "layout": "B",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1048",
+        "vendor_name": "Granite Tern Works Inc.",
+        "invoice_date": "2025-10-13",
+        "currency": "GBP",
+        "subtotal": "3218.47",
+        "tax_amount": "579.32",
+        "total_amount": "3797.79"
+      }
+    },
+    {
+      "name": "inv-008",
+      "file": "pdfs/inv-008.pdf",
+      "layout": "B",
+      "tags": [
+        "hard",
+        "lookalike_identifiers"
+      ],
+      "expected": {
+        "invoice_number": "INV-1049",
+        "vendor_name": "Hollow Reed Tools Pvt Ltd",
+        "invoice_date": "2025-05-22",
+        "currency": "INR",
+        "subtotal": "5260.47",
+        "tax_amount": "946.88",
+        "total_amount": "6207.35"
+      }
+    },
+    {
+      "name": "inv-009",
+      "file": "pdfs/inv-009.pdf",
+      "layout": "B",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1050",
+        "vendor_name": "Alder Kestrel Ltd.",
+        "invoice_date": "2025-09-29",
+        "currency": "USD",
+        "subtotal": "7709.47",
+        "tax_amount": "636.03",
+        "total_amount": "8345.50"
+      }
+    },
+    {
+      "name": "inv-010",
+      "file": "pdfs/inv-010.pdf",
+      "layout": "B",
+      "tags": [
+        "normal",
+        "tax_free"
+      ],
+      "expected": {
+        "invoice_number": "INV-1051",
+        "vendor_name": "Brindle Lantern LLC",
+        "invoice_date": "2025-12-09",
+        "currency": "EUR",
+        "subtotal": "4076.47",
+        "tax_amount": null,
+        "total_amount": "4076.47"
+      }
+    },
+    {
+      "name": "inv-011",
+      "file": "pdfs/inv-011.pdf",
+      "layout": "C",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1052",
+        "vendor_name": "Cinder Spruce Inc.",
+        "invoice_date": "2025-10-03",
+        "currency": "GBP",
+        "subtotal": "2866.47",
+        "tax_amount": "515.96",
+        "total_amount": "3382.43"
+      }
+    },
+    {
+      "name": "inv-012",
+      "file": "pdfs/inv-012.pdf",
+      "layout": "C",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1053",
+        "vendor_name": "Dovetail Juniper Pvt Ltd",
+        "invoice_date": "2026-10-01",
+        "currency": "INR",
+        "subtotal": "121945.47",
+        "tax_amount": "21950.18",
+        "total_amount": "143895.65"
+      }
+    },
+    {
+      "name": "inv-013",
+      "file": "pdfs/inv-013.pdf",
+      "layout": "C",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1054",
+        "vendor_name": "Ember Quill Supply Ltd.",
+        "invoice_date": "2025-12-06",
+        "currency": "USD",
+        "subtotal": "5465.47",
+        "tax_amount": "450.90",
+        "total_amount": "5916.37"
+      }
+    },
+    {
+      "name": "inv-014",
+      "file": "pdfs/inv-014.pdf",
+      "layout": "C",
+      "tags": [
+        "hard",
+        "competing_totals"
+      ],
+      "expected": {
+        "invoice_number": "INV-1055",
+        "vendor_name": "Foxglove Loom LLC",
+        "invoice_date": "2025-01-16",
+        "currency": "EUR",
+        "subtotal": "7144.47",
+        "tax_amount": "1286.00",
+        "total_amount": "8430.47"
+      }
+    },
+    {
+      "name": "inv-015",
+      "file": "pdfs/inv-015.pdf",
+      "layout": "C",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1056",
+        "vendor_name": "Granite Tern Works Inc.",
+        "invoice_date": "2026-11-22",
+        "currency": "GBP",
+        "subtotal": "6340.47",
+        "tax_amount": "1141.28",
+        "total_amount": "7481.75"
+      }
+    },
+    {
+      "name": "inv-016",
+      "file": "pdfs/inv-016.pdf",
+      "layout": "D",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1057",
+        "vendor_name": "Hollow Reed Tools Pvt Ltd",
+        "invoice_date": "2025-03-04",
+        "currency": "INR",
+        "subtotal": "2319.47",
+        "tax_amount": "417.50",
+        "total_amount": "2736.97"
+      }
+    },
+    {
+      "name": "inv-017",
+      "file": "pdfs/inv-017.pdf",
+      "layout": "D",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1058",
+        "vendor_name": "Alder Kestrel Ltd.",
+        "invoice_date": "2026-12-12",
+        "currency": "USD",
+        "subtotal": "2620.47",
+        "tax_amount": "216.19",
+        "total_amount": "2836.66"
+      }
+    },
+    {
+      "name": "inv-018",
+      "file": "pdfs/inv-018.pdf",
+      "layout": "D",
+      "tags": [
+        "normal",
+        "tax_free"
+      ],
+      "expected": {
+        "invoice_number": "INV-1059",
+        "vendor_name": "Brindle Lantern LLC",
+        "invoice_date": "2026-10-22",
+        "currency": "EUR",
+        "subtotal": "2567.47",
+        "tax_amount": null,
+        "total_amount": "2567.47"
+      }
+    },
+    {
+      "name": "inv-019",
+      "file": "pdfs/inv-019.pdf",
+      "layout": "D",
+      "tags": [
+        "hard",
+        "noisy_text_order"
+      ],
+      "expected": {
+        "invoice_number": "INV-1060",
+        "vendor_name": "Cinder Spruce Inc.",
+        "invoice_date": "2026-01-18",
+        "currency": "GBP",
+        "subtotal": "6940.47",
+        "tax_amount": "1249.28",
+        "total_amount": "8189.75"
+      }
+    },
+    {
+      "name": "inv-020",
+      "file": "pdfs/inv-020.pdf",
+      "layout": "D",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1061",
+        "vendor_name": "Dovetail Juniper Pvt Ltd",
+        "invoice_date": "2025-11-30",
+        "currency": "INR",
+        "subtotal": "125457.47",
+        "tax_amount": "22582.34",
+        "total_amount": "148039.81"
+      }
+    },
+    {
+      "name": "inv-021",
+      "file": "pdfs/inv-021.pdf",
+      "layout": "E",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1062",
+        "vendor_name": "Ember Quill Supply Ltd.",
+        "invoice_date": "2026-07-15",
+        "currency": "USD",
+        "subtotal": "8091.47",
+        "tax_amount": "1456.46",
+        "total_amount": "9547.93"
+      }
+    },
+    {
+      "name": "inv-022",
+      "file": "pdfs/inv-022.pdf",
+      "layout": "E",
+      "tags": [
+        "hard",
+        "totals_on_page_two"
+      ],
+      "expected": {
+        "invoice_number": "INV-1063",
+        "vendor_name": "Foxglove Loom LLC",
+        "invoice_date": "2026-11-19",
+        "currency": "EUR",
+        "subtotal": "3840.47",
+        "tax_amount": "691.28",
+        "total_amount": "4531.75"
+      }
+    },
+    {
+      "name": "inv-023",
+      "file": "pdfs/inv-023.pdf",
+      "layout": "E",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1064",
+        "vendor_name": "Granite Tern Works Inc.",
+        "invoice_date": "2026-03-21",
+        "currency": "GBP",
+        "subtotal": "3771.47",
+        "tax_amount": "311.15",
+        "total_amount": "4082.62"
+      }
+    },
+    {
+      "name": "inv-024",
+      "file": "pdfs/inv-024.pdf",
+      "layout": "E",
+      "tags": [
+        "normal"
+      ],
+      "expected": {
+        "invoice_number": "INV-1065",
+        "vendor_name": "Hollow Reed Tools Pvt Ltd",
+        "invoice_date": "2026-08-15",
+        "currency": "INR",
+        "subtotal": "8695.47",
+        "tax_amount": "1565.18",
+        "total_amount": "10260.65"
+      }
+    },
+    {
+      "name": "inv-025",
+      "file": "pdfs/inv-025.pdf",
+      "layout": "E",
+      "tags": [
+        "normal",
+        "tax_free"
+      ],
+      "expected": {
+        "invoice_number": "INV-1066",
+        "vendor_name": "Alder Kestrel Ltd.",
+        "invoice_date": "2025-02-26",
+        "currency": "USD",
+        "subtotal": "7000.47",
+        "tax_amount": null,
+        "total_amount": "7000.47"
+      }
+    }
+  ]
+}
