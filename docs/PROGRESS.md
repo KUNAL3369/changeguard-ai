@@ -1,13 +1,12 @@
 # Progress Log (update at the end of every session)
 
 ## Current state
-- Milestone: M2 evaluation core implemented and verified. Technical Lead approval remains pending.
-- Last completed ticket: T17, deterministic synthetic invoices and binary checkout protection (`47ac3c0`).
-- Next step: Technical Lead review of M2.
-- Notes: PR #1 (`36ab80b`) and PR #2 (`87804f8`) merged previously. M2 ticket commits are on `m2-evaluation-core`.
-- Local verification uses a built snapshot and disposable PostgreSQL. Rebuild before verifying changed code or dependencies.
-- The local dev profile uses Compose Watch to sync eligible backend files and reload the API on loopback.
-- Latest verified baseline (2026-11-30): 325 pytest cases passed and Ruff reported `All checks passed!`.
+
+- M3 authenticated projects and immutable datasets passed local verification. Technical Lead review is pending.
+- Last completed ticket: T23, public API synthetic invoice import (`c75df74`).
+- M2 is the approved 325-test baseline from PR #3. The M3 gate extends that baseline.
+- Release verification uses a frozen Docker image and disposable PostgreSQL 16. Rebuild after changing source or dependencies.
+- Live Supabase auth and storage verification needs a configured test project.
 
 ## Verified facts (only things actually run and seen on 2026-11-24)
 - `docker info` → Docker Desktop Server 29.7.2 active and healthy
@@ -94,10 +93,10 @@
 - Python version: 3.12 (decided for O4)
 - PDF text library (O7): pdfplumber vs pypdf; PyMuPDF license - need to decide in T26
 - Stale-run recovery rule (O5): re-queue vs fail - decide in T29
-- Supabase JWT verification mode (O3): shared secret vs JWKS - check Supabase project settings
+- O3: application modes are implemented. Confirm the real project's signing mode in the live smoke.
 - LLM provider (O1): OpenAI, Claude, Gemini, Groq - choose after M1
 - Hosting platform (O2): decide before M8
-- Max upload size (O6): default 10 MB - assumption, confirm
+- O6: default upload cap is 10 MiB, configurable.
 - Context/research files were moved out of repo to the parent folder on 2026-11-26.
 
 ## Session log
@@ -211,3 +210,35 @@ Final milestone verification on the Docker verification service collected 325 te
 ### M2 integration infrastructure
 
 The optional Docker profiles now use a private, temporary PostgreSQL service with a dedicated local password. Verification runs from the built source snapshot without a host bind mount. Git, the build context, and Compose Watch exclude local environment files while retaining the example template. The original 173-test run above describes the earlier container configuration.
+
+### 2026-12-01 (M3 authenticated projects and immutable datasets)
+
+| Ticket | Commit | Focused tests passed | Full suite passed |
+|---|---|---:|---:|
+| T06 | `7f0b6bc` | 18 | 343 |
+| T18 | `076f7e6` | 5 | 348 |
+| T19 | `1401584` | 11 | 359 |
+| T20 | `7267d9b` | 10 | 369 |
+| T21 | `563bee5` | 8 | 377 |
+| T22 | `3583836` | 22 | 394 |
+| T23 | `c75df74` | 3 | 397 |
+| Security hardening | `e48c84c` | 84 | 403 |
+
+Frozen Python 3.12 checks used disposable PostgreSQL 16. The integration gate passed 91 tests
+and the full suite passed all 403 in 20.25 seconds with zero failures and skips. Ruff passed.
+Alembic upgraded from `22c2abd61d28` through `31d3a0846f10` to `41d3a0846f10`, then
+downgraded to M2 and re-upgraded to the same single head. A Windows checkout had converted the
+manifest to CRLF. Restoring the committed LF bytes allowed the untouched M2 reproducibility test
+to run. All 25 PDFs and the ground-truth JSON matched their M2 hashes.
+
+The import used actual HTTP routes, signed test identities, local storage, and PostgreSQL.
+It checked all 25 hashes and exact expected values, tags and owner isolation. After an expected
+value edit, dataset v1 kept its original pins and field specs. Dataset v2 used the new version.
+Representative pinned values passed through the existing M2 evaluator. Separate DB sessions
+exercised concurrent duplicate uploads and version allocation. Injected write errors verified rollback.
+
+M3 verifies configured JWKS and legacy HS256 and signs private downloads. Supabase JWKS and
+Storage responses were mocked. Live Supabase smoke is pending test-project configuration.
+Starlette 0.37.2 still emits the two M2 dependency warnings for the multipart import and AnyIO
+BlockingPortal alias. O6 is resolved at a configurable 10 MiB. T26 owns extraction and O7. M5
+owns baseline execution-error release policy.

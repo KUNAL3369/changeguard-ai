@@ -56,7 +56,14 @@ uv run pytest -v
 | `POSTGRES_PORT` | No | PostgreSQL host port (default: 5433, avoids native port 5432 collision) |
 | `SECRET_KEY` | Yes | Application secret key (min 32 chars) |
 | `LOG_LEVEL` | No | Log level (default: INFO) |
-| `MAX_UPLOAD_MB` | No | Max upload size in MB (default: 10) |
+| `MAX_UPLOAD_MB` | No | Max PDF size in MiB (default 10) |
+| `SUPABASE_AUTH_MODE`, `SUPABASE_URL` | Protected routes | `jwks` or legacy `hs256`, with an HTTPS project origin |
+| `SUPABASE_JWT_AUDIENCE`, `SUPABASE_JWT_SECRET` | Mode dependent | Audience defaults to `authenticated`. Supply a shared secret only for `hs256`. |
+| `STORAGE_MODE`, `STORAGE_LOCAL_ROOT` | Local PDF storage | Choose `local` and a private absolute directory outside a web root. |
+| `SUPABASE_STORAGE_BUCKET`, `SUPABASE_STORAGE_KEY` | Supabase PDF storage | Choose `STORAGE_MODE=supabase` and supply a private bucket and server key. |
+
+Health and readiness probes work without Supabase. Use project-specific settings for a live smoke
+test. Keep `SECRET_KEY`, the JWT shared secret, and the storage server key on the API host.
 
 ### Project Structure
 
@@ -99,7 +106,10 @@ changeguard-ai/
     │   │   ├── __init__.py
     │   │   ├── base.py
     │   │   └── session.py
-    │   └── (core/, adapters/, models/, schemas/, services/, worker/ - created later)
+    │   ├── core/             # Pure evaluation engine
+    │   ├── adapters/         # Private storage
+    │   ├── models/           # SQLAlchemy records
+    │   └── services/         # Projects, documents, cases, datasets
     └── tests/
         ├── __init__.py
         ├── conftest.py
@@ -160,7 +170,9 @@ docker compose --profile verify run --rm verify
 
 The verification image includes a snapshot of the source and frozen dependencies. It runs
 Alembic, Ruff, and pytest without mounting the host backend. Build again after source or
-dependency changes. To run only the sample-data tests from the built image, use
+dependency changes. On Windows, a checkout made with `core.autocrlf=false` preserves the committed
+synthetic manifest bytes used by the reproducibility test. To run only the sample-data tests from
+the built image, use
 `docker compose --profile verify run --rm verify pytest -v tests/test_sample_data.py`.
 
 For live reload, use Docker Compose **2.22.0 or later** with the same local database password:
@@ -177,6 +189,20 @@ The two profiles share the disposable database within a Compose project. Stop it
 finished using both profiles with `docker compose stop profile-db`. Its temporary database storage
 is cleared when the service stops. Keep persistent development data in the existing `db` service.
 
+### Import the synthetic invoice dataset
+
+Start a migrated API with JWT verification and private storage configured. In the backend
+directory, set `CHANGEGUARD_TOKEN` in the environment to an authenticated user's access token and run:
+
+```powershell
+uv run --frozen python sample_data/import_dataset.py --api-url http://127.0.0.1:8001
+```
+
+Each import creates a new project and verifies 25 pinned cases. Archive preserves uploaded
+documents and version history. The M3 API has no permanent document deletion. If an upload or
+database operation has an ambiguous outcome and cleanup fails, an operator may need to reconcile
+private objects against database records. [API contracts](docs/API.md) · [Synthetic data](docs/SAMPLE_DATA.md)
+
 ### Health Endpoints
 
 - `GET /health` — Liveness probe (200 OK, no DB check)
@@ -192,9 +218,9 @@ is cleared when the service stops. Keep persistent development data in the exist
 Modular monolith with clear layer separation:
 
 - **API Routes** (`app/api/routes/`) — Thin HTTP layer, validation, delegation
-- **Services** (`app/services/`) — Orchestration, DB access (later)
-- **Core** (`app/core/`) — Pure Python evaluation engine, no I/O (later)
-- **Adapters** (`app/adapters/`) — External I/O: LLM, PDF, Storage (later)
+- **Services** (`app/services/`) — Orchestration and DB access
+- **Core** (`app/core/`) — Pure Python evaluation engine
+- **Adapters** (`app/adapters/`) — Private PDF storage for M3
 - **DB** (`app/db/`) — SQLAlchemy models, Alembic migrations
 - **Worker** (`app/worker/`) — Background run executor (later)
 

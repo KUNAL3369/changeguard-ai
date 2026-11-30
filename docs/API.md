@@ -5,7 +5,8 @@ Auth: `Authorization: Bearer <JWT>`. Timestamps ISO 8601 UTC. IDs are UUIDs.
 Pagination: `?limit=50&offset=0` → `{"items":[...],"total":N}` (limit max 200).
 Errors: `{"error":{"code":"string","message":"string","details":{}}}`
 Status codes: 401 unauthenticated; 404 for missing OR other user's resource; 409 conflict;
-413 too large; 415 wrong type; 422 validation. Never leak internals or credentials in errors.
+413 too large; 415 wrong type; 422 validation; 503 database or private storage unavailable.
+Error responses omit request values, credentials, and internal exceptions.
 
 ## Phase 1 — Health (no auth)
 - `GET /health` → 200 `{"status":"ok"}` (no DB access)
@@ -13,17 +14,27 @@ Status codes: 401 unauthenticated; 404 for missing OR other user's resource; 409
   503 `{"status":"not_ready","checks":{"database":"failed"}}` (short connect timeout; no details)
 
 ## Phase 2 — Projects, documents, test cases, datasets
+
+All listed resource routes require an authenticated Supabase user JWT. A valid UUID for a
+foreign resource returns 404. Paginated lists count only the current owner's visible resources.
+Owners can still read and download from archived projects. Writes under archived projects and a
+repeat archive return 404. Archive preserves all records and documents.
+
 ### Projects
 - `POST /projects` `{"name":"Invoice Extraction","description":"...","document_type":"invoice"}` → 201
   `{id,name,description,document_type,created_at,updated_at,archived_at:null}` (name 1–120 chars)
 - `GET /projects` (excludes archived unless `?include_archived=true`) · `GET /projects/{id}`
 - `PATCH /projects/{id}` (name, description) · `DELETE /projects/{id}` → 204 (soft archive)
+
 ### Documents
 - `POST /projects/{id}/documents` multipart `file`: application/pdf only, magic bytes `%PDF`,
-  max 10 MB (assumption, configurable) → 201 `{id,original_filename,size_bytes,sha256,page_count,created_at}`.
-  Duplicate sha256 in project → 409 with `details.existing_document_id`.
+  max 10 MiB by default (configurable using `MAX_UPLOAD_MB`) → 201 `{id,original_filename,size_bytes,sha256,page_count,created_at}`.
+  Encrypted, malformed, empty, and unreadable PDFs return 422. Duplicate SHA-256 within this
+  project returns 409 with `details.existing_document_id`.
 - `GET /projects/{id}/documents` · `GET /documents/{id}`
-- `GET /documents/{id}/download` → `{"url":"...","expires_in":300}` (signed, short-lived)
+- `GET /documents/{id}/download` → `{"url":"...","expires_in":300}` (signed and usable for five minutes).
+  Treat the URL as a bearer credential. Resolve local relative URLs against the API origin.
+
 ### Test cases
 - `POST /projects/{id}/test-cases`
 ```json
@@ -33,13 +44,20 @@ Status codes: 401 unauthenticated; 404 for missing OR other user's resource; 409
 ```
   → 201 `{id,name,document_id,tags,current_expected:{version:1,expected_json:{...},created_at},created_at}`
 - `GET /projects/{id}/test-cases` · `GET /test-cases/{id}` · `PATCH /test-cases/{id}` (name, tags only)
-- `PUT /test-cases/{id}/expected` `{"expected":{...}}` → 201 new version (version+1); old versions untouched
+- `PUT /test-cases/{id}/expected` `{"expected":{...}}` → 201 `{version,expected_json,created_at}`.
+  Each edit appends a version. Explicit null and a missing key remain distinct. Invoice monetary
+  values use strings or integers.
+
 ### Datasets
 - `POST /projects/{id}/datasets` `{"name":"baseline-set","description":"...","test_case_ids":["uuid"],"field_specs":{...}}`
-  → 201 `{id,version_number,name,case_count,field_specs,created_at}`; version_number auto-increments;
-  pins each case's current expected_output_id.
+  → 201 `{id,version_number,name,description,case_count,field_specs,created_at}`; version_number auto-increments;
+  pins each case's current expected output and stores the submitted field specs. Every selected
+  case must belong to the project and have an expected value for every configured field. Optional
+  fields may use explicit null. Invalid specs or expected values return 422.
+  [Field specs](DATA_MODEL.md#field_specs-stored-on-dataset_versions)
 - `GET /projects/{id}/datasets` · `GET /datasets/{id}`
-- `GET /datasets/{id}/cases` → `[{test_case_id,name,document_id,expected_output_id,expected_json}]`
+- `GET /datasets/{id}/cases` → `[{test_case_id,name,document_id,expected_output_id,expected_json}]`.
+  The case name is live metadata. Expected JSON and field specs remain pinned.
 
 ## Phase 3+ (OUTLINE — finalize exact payloads at the start of each phase)
 - `POST /projects/{id}/workflow-versions`, `GET .../workflow-versions`, `GET /workflow-versions/{id}`,

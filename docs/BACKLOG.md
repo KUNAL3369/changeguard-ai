@@ -24,13 +24,16 @@
 - [x] T17 Reproducible 25-invoice dataset and binary checkout verification. Commit `47ac3c0`. 325 tests passed, Ruff clean.
 
 ## M3 Projects and datasets (~6 days)
-- T06 `get_current_user` dependency (Supabase JWT; check docs for verification mode, O3) + test override. Done when: protected route 401 without token, 200 with a valid test token. (Moved from M1; starts only after M1/M2 review.)
-- T18 Models + migration: projects, documents, test_cases, expected_outputs.
-- T19 Project CRUD with ownership checks + tests (other user → 404).
-- T20 Storage adapter (private) + PDF upload validation (magic bytes, size, sha256 dedupe).
-- T21 Test-case + expected-output versioning (PUT creates new version).
-- T22 Dataset version creation + immutability tests.
-- T23 Import script loading the synthetic dataset through the API.
+
+Verification evidence is in [PROGRESS.md](PROGRESS.md). The optional live Supabase smoke is pending.
+
+- [x] T06 `get_current_user` dependency (Supabase JWT; check docs for verification mode, O3) + test override. Done when: protected route 401 without token, 200 with a valid test token. (Moved from M1; starts only after M1/M2 review.)
+- [x] T18 Models + migration: projects, documents, test_cases, expected_outputs.
+- [x] T19 Project CRUD with ownership checks + tests (other user → 404).
+- [x] T20 Storage adapter (private) + PDF upload validation (magic bytes, size, sha256 dedupe).
+- [x] T21 Test-case + expected-output versioning (PUT creates new version).
+- [x] T22 Dataset version creation + immutability tests.
+- [x] T23 Import script loading the synthetic dataset through the API.
 
 ## M4 Workflows and execution (~6 days)
 - T24 Workflow version model + API (prompt hash, no secrets).
