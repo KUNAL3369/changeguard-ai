@@ -3,6 +3,7 @@ import sys
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import Connection
 
 from alembic import context
 
@@ -10,7 +11,7 @@ from alembic import context
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 
 from app.config import Settings
-from app.db.base import Base
+from app.models.records import Project
 
 # This is the Alembic Config object, which provides access to the values within the .ini file
 config = context.config
@@ -24,7 +25,7 @@ settings = Settings()
 config.set_main_option("sqlalchemy.url", settings.database_url_sync)
 
 # Add your model's MetaData object here for 'autogenerate' support
-target_metadata = Base.metadata
+target_metadata = Project.metadata
 
 
 def run_migrations_offline() -> None:
@@ -41,8 +42,17 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def migrate(connection: Connection) -> None:
+    context.configure(connection=connection, target_metadata=target_metadata)
+    with context.begin_transaction():
+        context.run_migrations()
+
+
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode."""
+    supplied = config.attributes.get("connection")
+    if supplied is not None:
+        migrate(supplied)
+        return
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
@@ -50,10 +60,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
-
-        with context.begin_transaction():
-            context.run_migrations()
+        migrate(connection)
 
 
 if context.is_offline_mode():
