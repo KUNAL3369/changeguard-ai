@@ -8,7 +8,13 @@ silently passing.
 
 import decimal
 
-from app.core.normalizers import NumericParseError, normalize_text, parse_decimal
+from app.core.normalizers import (
+    DateParseError,
+    NumericParseError,
+    normalize_text,
+    parse_date,
+    parse_decimal,
+)
 from app.core.types import (
     EvaluatorType,
     FailureReason,
@@ -109,6 +115,8 @@ def evaluate_field(
             return _evaluate_normalized_string(expected, actual, spec, actual_state)
         case EvaluatorType.NUMERIC:
             return _evaluate_numeric(expected, actual, spec, actual_state)
+        case EvaluatorType.DATE:
+            return _evaluate_date(expected, actual, spec, actual_state)
         case _:
             raise NotImplementedError(
                 f"evaluator not implemented: {spec.evaluator_type.value}"
@@ -297,4 +305,54 @@ def _evaluate_numeric(
         failure_reason=None if passed else FailureReason.TOLERANCE_EXCEEDED,
         normalized_expected=expected_decimal,
         normalized_actual=actual_decimal,
+    )
+
+
+def _evaluate_date(
+    expected: object | None,
+    actual: object | None,
+    spec: FieldSpec,
+    actual_state: ValueState,
+) -> FieldResult:
+    expected_error = f"invalid date expected value for field {spec.field_path!r}"
+    if not isinstance(expected, str):
+        raise ValueError(expected_error)
+    try:
+        expected_iso = parse_date(expected, date_order=None)
+    except DateParseError as exc:
+        raise ValueError(expected_error) from exc
+    if expected != expected_iso:
+        raise ValueError(expected_error)
+
+    if not isinstance(actual, str):
+        return _build_result(
+            spec,
+            expected,
+            actual,
+            actual_state,
+            passed=False,
+            failure_reason=FailureReason.TYPE_MISMATCH,
+        )
+    try:
+        actual_iso = parse_date(actual, date_order=spec.date_order)
+    except DateParseError as exc:
+        return _build_result(
+            spec,
+            expected,
+            actual,
+            actual_state,
+            passed=False,
+            failure_reason=FailureReason(exc.kind),
+        )
+
+    passed = expected_iso == actual_iso
+    return _build_result(
+        spec,
+        expected,
+        actual,
+        actual_state,
+        passed=passed,
+        failure_reason=None if passed else FailureReason.VALUE_MISMATCH,
+        normalized_expected=expected_iso,
+        normalized_actual=actual_iso,
     )

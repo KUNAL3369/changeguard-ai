@@ -53,6 +53,11 @@ class ValueState(StrEnum):
     NULL = "null"
 
 
+class DateOrder(StrEnum):
+    DMY = "dmy"
+    MDY = "mdy"
+
+
 @dataclass(frozen=True, slots=True)
 class Evidence:
     quote: str | None = None
@@ -68,6 +73,7 @@ class FieldSpec:
     required: bool = True
     case_sensitive: bool = True
     tolerance: Decimal = Decimal("0")
+    date_order: DateOrder | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.tolerance, Decimal):
@@ -78,6 +84,8 @@ class FieldSpec:
             raise ValueError("tolerance must be a finite Decimal")
         if self.tolerance < Decimal("0"):
             raise ValueError("tolerance must be >= 0")
+        if self.date_order is not None and not isinstance(self.date_order, DateOrder):
+            raise ValueError("date_order must be a DateOrder or None")
 
 
 @dataclass(frozen=True, slots=True)

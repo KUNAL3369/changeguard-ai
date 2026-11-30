@@ -163,3 +163,8 @@ def test_field_spec_tolerance_rejects_infinity() -> None:
             severity=Severity.MEDIUM,
             tolerance=Decimal("Infinity"),
         )
+
+
+def test_field_spec_rejects_plain_string_date_order() -> None:
+    with pytest.raises(ValueError, match="date_order"):
+        FieldSpec("invoice_date", EvaluatorType.DATE, Severity.HIGH, date_order="dmy")

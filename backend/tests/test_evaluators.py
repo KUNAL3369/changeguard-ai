@@ -4,6 +4,7 @@ import pytest
 
 from app.core.evaluators import evaluate_field
 from app.core.types import (
+    DateOrder,
     EvaluatorType,
     FailureReason,
     FieldSpec,
@@ -48,12 +49,11 @@ def test_evaluate_field_null_state_with_value_raises_value_error() -> None:
 
 
 def test_unimplemented_evaluator_raises_not_implemented() -> None:
-    # DATE (T11) is still unimplemented; it must never silently pass.
-    with pytest.raises(NotImplementedError, match="date"):
+    with pytest.raises(NotImplementedError, match="json_schema"):
         evaluate_field(
-            "2026-01-31",
-            "2026-01-31",
-            _spec(EvaluatorType.DATE, field_path="invoice_date"),
+            {},
+            {},
+            _spec(EvaluatorType.JSON_SCHEMA, field_path="$"),
             actual_state=ValueState.PRESENT,
         )
 
@@ -1222,3 +1222,94 @@ def test_numeric_trailing_dot_actual_fails_unparseable_when_optional() -> None:
 
     assert result.passed is False
     assert result.failure_reason is FailureReason.UNPARSEABLE
+
+
+def _datespec(*, date_order: DateOrder | None = None, required: bool = True) -> FieldSpec:
+    return FieldSpec(
+        "invoice_date", EvaluatorType.DATE, Severity.HIGH, required, date_order=date_order
+    )
+
+
+@pytest.mark.parametrize(
+    ("actual", "order", "expected"),
+    [
+        ("2026-01-15", None, "2026-01-15"),
+        ("15 JAN 2026", None, "2026-01-15"),
+        ("january 15, 2026", None, "2026-01-15"),
+        ("15/01/2026", DateOrder.DMY, "2026-01-15"),
+        ("  15\tJanuary\n 2026 ", None, "2026-01-15"),
+        ("2024-02-29", None, "2024-02-29"),
+        ("03/04/2026", DateOrder.DMY, "2026-04-03"),
+        ("03/04/2026", DateOrder.MDY, "2026-03-04"),
+        ("03-04-2026", DateOrder.DMY, "2026-04-03"),
+        ("03-04-2026", DateOrder.MDY, "2026-03-04"),
+        ("03.04.2026", DateOrder.DMY, "2026-04-03"),
+        ("03.04.2026", DateOrder.MDY, "2026-03-04"),
+    ],
+)
+def test_date_accepts_supported_formats(actual: str, order: DateOrder | None, expected: str) -> None:
+    result = evaluate_field(
+        expected, actual, _datespec(date_order=order), actual_state=ValueState.PRESENT
+    )
+
+    assert result.passed
+    assert result.normalized_expected == result.normalized_actual == expected
+    assert result.evaluator_type is EvaluatorType.DATE
+    assert result.severity is Severity.HIGH
+
+
+@pytest.mark.parametrize(
+    ("actual", "reason"),
+    [
+        ("03/04/2026", FailureReason.AMBIGUOUS),
+        ("15/01/2026", FailureReason.AMBIGUOUS),
+        ("2026-02-29", FailureReason.UNPARSEABLE),
+        ("2026-02-30", FailureReason.UNPARSEABLE),
+        ("2026-04-31", FailureReason.UNPARSEABLE),
+        ("03/04-2026", FailureReason.UNPARSEABLE),
+        ("26/01/15", FailureReason.UNPARSEABLE),
+        ("2026-01-15T10:00:00", FailureReason.UNPARSEABLE),
+        ("2026-01-15 10:00", FailureReason.UNPARSEABLE),
+        ("Sept 5, 2026", FailureReason.UNPARSEABLE),
+        ("1899-01-01", FailureReason.UNPARSEABLE),
+        ("2101-01-01", FailureReason.UNPARSEABLE),
+        (20260115, FailureReason.TYPE_MISMATCH),
+        (decimal.Decimal("20260115"), FailureReason.TYPE_MISMATCH),
+        (True, FailureReason.TYPE_MISMATCH),
+        ("   ", FailureReason.EMPTY),
+    ],
+)
+def test_date_distinguishes_failures(actual: object, reason: FailureReason) -> None:
+    result = evaluate_field("2026-01-15", actual, _datespec(), actual_state=ValueState.PRESENT)
+
+    assert not result.passed
+    assert result.failure_reason is reason
+
+
+def test_date_mismatch_records_both_iso_dates() -> None:
+    result = evaluate_field("2026-01-15", "16 Jan 2026", _datespec(), actual_state=ValueState.PRESENT)
+
+    assert not result.passed
+    assert result.failure_reason is FailureReason.VALUE_MISMATCH
+    assert result.normalized_expected == "2026-01-15"
+    assert result.normalized_actual == "2026-01-16"
+
+
+@pytest.mark.parametrize("state", [ValueState.ABSENT, ValueState.NULL])
+def test_date_non_null_expected_requires_an_actual_value(state: ValueState) -> None:
+    result = evaluate_field("2026-01-15", None, _datespec(), actual_state=state)
+
+    assert not result.passed
+    assert result.failure_reason is FailureReason.MISSING
+
+
+def test_date_optional_null_expected_accepts_absent_actual() -> None:
+    assert evaluate_field(None, None, _datespec(required=False), actual_state=ValueState.ABSENT).passed
+
+
+@pytest.mark.parametrize(
+    "expected", ["15/01/2026", "15 Jan 2026", " 2026-01-15 ", "2026-02-30", 20260115]
+)
+def test_date_requires_canonical_iso_expected(expected: object) -> None:
+    with pytest.raises(ValueError, match="invalid date expected value"):
+        evaluate_field(expected, "2026-01-15", _datespec(), actual_state=ValueState.PRESENT)

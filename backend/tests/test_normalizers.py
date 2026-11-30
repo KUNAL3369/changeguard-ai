@@ -2,7 +2,48 @@ import decimal
 
 import pytest
 
-from app.core.normalizers import NumericParseError, normalize_text, parse_decimal
+from app.core.normalizers import (
+    DateParseError,
+    NumericParseError,
+    normalize_text,
+    parse_date,
+    parse_decimal,
+)
+from app.core.types import DateOrder
+
+
+@pytest.mark.parametrize(
+    ("value", "order", "iso"),
+    [
+        ("1900-01-01", None, "1900-01-01"),
+        ("2100-12-31", None, "2100-12-31"),
+        (" 5  January\t2026 ", None, "2026-01-05"),
+        ("Sep 5, 2026", None, "2026-09-05"),
+        ("03.04.2026", DateOrder.DMY, "2026-04-03"),
+        ("03.04.2026", DateOrder.MDY, "2026-03-04"),
+    ],
+)
+def test_parse_date_returns_iso(value: str, order: DateOrder | None, iso: str) -> None:
+    assert parse_date(value, date_order=order) == iso
+
+
+@pytest.mark.parametrize(
+    ("value", "order", "kind"),
+    [
+        ("15/01/2026", None, "ambiguous"),
+        ("15/01/2026", DateOrder.MDY, "unparseable"),
+        ("", None, "unparseable"),
+        ("Sep. 5, 2026", None, "unparseable"),
+        ("2026-01-15Z", None, "unparseable"),
+    ],
+)
+def test_parse_date_error_exposes_kind_and_reason(value: str, order: DateOrder | None, kind: str) -> None:
+    with pytest.raises(DateParseError) as exc:
+        parse_date(value, date_order=order)
+
+    assert exc.value.kind == kind
+    assert exc.value.reason == str(exc.value)
+    assert exc.value.reason
 
 
 def test_identical_string_passes_through() -> None:

@@ -1,4 +1,4 @@
-"""Pure text/amount normalization helpers for the evaluators (decision O8).
+"""Pure text, amount, and date normalization helpers for the evaluators.
 
 Pure Python: no I/O, no clock, no float, no environment access.
 Text normalization steps (in order): NFC -> whitespace trim/collapse ->
@@ -11,6 +11,10 @@ what is equivalent.
 import decimal
 import re
 import unicodedata
+from datetime import date
+from typing import Literal
+
+from app.core.types import DateOrder
 
 
 class NumericParseError(ValueError):
@@ -25,6 +29,13 @@ class NumericParseError(ValueError):
         self.reason = reason
 
 
+class DateParseError(ValueError):
+    def __init__(self, kind: Literal["ambiguous", "unparseable"], reason: str) -> None:
+        super().__init__(reason)
+        self.kind = kind
+        self.reason = reason
+
+
 # US format only: optional sign, digits with optional 3-digit thousands
 # grouping, "." as decimal separator. Grouping must be exact: "1,180.50" and
 # "1,000,000" match, while "1000,000", "1,18,000", "1,18" and "1.180,50" do not.
@@ -35,6 +46,32 @@ _AMOUNT_RE = re.compile(
     r"(?P<number>[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)"
     r"(?:\.(?P<frac>[0-9]+))?"
 )
+
+_ISO_DATE_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
+_DAY_NAME_DATE_RE = re.compile(r"([0-9]{1,2}) ([a-z]+) ([0-9]{4})")
+_NAME_DAY_DATE_RE = re.compile(r"([a-z]+) ([0-9]{1,2}), ([0-9]{4})")
+_NUMERIC_DATE_RE = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})")
+_MONTHS = {
+    spelling: number
+    for number, spellings in enumerate(
+        (
+            ("jan", "january"),
+            ("feb", "february"),
+            ("mar", "march"),
+            ("apr", "april"),
+            ("may",),
+            ("jun", "june"),
+            ("jul", "july"),
+            ("aug", "august"),
+            ("sep", "september"),
+            ("oct", "october"),
+            ("nov", "november"),
+            ("dec", "december"),
+        ),
+        start=1,
+    )
+    for spelling in spellings
+}
 
 
 def normalize_text(value: str, *, case_sensitive: bool) -> str:
@@ -104,3 +141,32 @@ def parse_decimal(value: object) -> decimal.Decimal:
     if not parsed.is_finite():  # defensive; digit-only input cannot be non-finite
         raise NumericParseError("NaN and Infinity are not valid amounts")
     return parsed
+
+
+def parse_date(value: str, *, date_order: DateOrder | None) -> str:
+    """Parse a supported date format and return its canonical ISO date."""
+    text = " ".join(value.split())
+    named_text = text.lower()
+    if match := _ISO_DATE_RE.fullmatch(text):
+        year, month, day = map(int, match.groups())
+    elif match := _DAY_NAME_DATE_RE.fullmatch(named_text):
+        day_text, month_name, year_text = match.groups()
+        year, month, day = int(year_text), _MONTHS.get(month_name, 0), int(day_text)
+    elif match := _NAME_DAY_DATE_RE.fullmatch(named_text):
+        month_name, day_text, year_text = match.groups()
+        year, month, day = int(year_text), _MONTHS.get(month_name, 0), int(day_text)
+    elif match := _NUMERIC_DATE_RE.fullmatch(text):
+        if date_order is None:
+            raise DateParseError("ambiguous", "numeric date requires an explicit date order")
+        first, _, second, year_text = match.groups()
+        day_text, month_text = (first, second) if date_order is DateOrder.DMY else (second, first)
+        year, month, day = int(year_text), int(month_text), int(day_text)
+    else:
+        raise DateParseError("unparseable", "unsupported date format")
+
+    if not 1900 <= year <= 2100:
+        raise DateParseError("unparseable", "date year must be between 1900 and 2100")
+    try:
+        return date(year, month, day).isoformat()
+    except ValueError as exc:
+        raise DateParseError("unparseable", "invalid calendar date") from exc
