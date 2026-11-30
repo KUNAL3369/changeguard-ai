@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.api.errors import install_error_handlers
 from app.api.routes.health import router as health_router
+from app.api.routes.projects import router as projects_router
 from app.config import get_settings
 from app.db.session import engine
 from app.logging_config import setup_logging
@@ -32,5 +33,4 @@ install_error_handlers(app)
 # Health endpoints at root level (per ARCHITECTURE.md decision 013)
 app.include_router(health_router)
 
-# API v1 will be mounted here later
-# app.include_router(api_v1_router, prefix="/api/v1")
+app.include_router(projects_router, prefix="/api/v1")
