@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "project_name": "Invoice Extraction",
+  "dataset_label": "Invoices v1",
+  "baseline_label": "baseline v1",
+  "candidate_label": "candidate v2",
+  "dataset_is_synthetic": false,
+  "decision": "PASS",
+  "rules": [
+    {
+      "name": "evaluated_fields_present",
+      "passed": true,
+      "on_fail": "fail",
+      "observed": "2 evaluated fields",
+      "threshold": "1",
+      "message": "The candidate has evaluated fields."
+    },
+    {
+      "name": "no_missing_results",
+      "passed": true,
+      "on_fail": "fail",
+      "observed": "0 missing results",
+      "threshold": "0",
+      "message": "No results are missing."
+    },
+    {
+      "name": "no_critical_regression",
+      "passed": true,
+      "on_fail": "fail",
+      "observed": "0 critical regressions",
+      "threshold": "0",
+      "message": "No critical regressions were found."
+    }
+  ],
+  "summary": {
+    "case_count": 2,
+    "baseline": {
+      "cases_total": 2,
+      "cases_succeeded": 2,
+      "cases_problem": 0,
+      "fields_total": 2,
+      "fields_passed": 2
+    },
+    "candidate": {
+      "cases_total": 2,
+      "cases_succeeded": 2,
+      "cases_problem": 0,
+      "fields_total": 2,
+      "fields_passed": 2
+    },
+    "counts": {
+      "IMPROVED": 0,
+      "UNCHANGED_PASS": 2,
+      "UNCHANGED_FAIL": 0,
+      "REGRESSION": 0,
+      "EXECUTION_ERROR": 0,
+      "MISSING_RESULT": 0
+    },
+    "regressions_by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "candidate_schema_failures": 0
+  },
+  "regressions": [],
+  "improvements": [],
+  "existing_failures": 0,
+  "execution_errors_and_missing_results": [],
+  "limitations": "This report comes from deterministic field checks on the stated dataset. It does not guarantee correctness on documents outside the dataset."
+}

@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "project_name": "Invoice Extraction",
+  "dataset_label": "Invoices v1",
+  "baseline_label": "baseline v1",
+  "candidate_label": "candidate v2",
+  "dataset_is_synthetic": true,
+  "decision": "FAIL",
+  "rules": [
+    {
+      "name": "evaluated_fields_present",
+      "passed": true,
+      "on_fail": "fail",
+      "observed": "4 evaluated fields",
+      "threshold": "1",
+      "message": "The candidate has evaluated fields."
+    },
+    {
+      "name": "no_missing_results",
+      "passed": false,
+      "on_fail": "fail",
+      "observed": "1 missing results",
+      "threshold": "0",
+      "message": "The comparison has missing results."
+    },
+    {
+      "name": "no_critical_regression",
+      "passed": false,
+      "on_fail": "fail",
+      "observed": "1 critical regressions",
+      "threshold": "0",
+      "message": "The comparison contains critical regressions."
+    }
+  ],
+  "summary": {
+    "case_count": 6,
+    "baseline": {
+      "cases_total": 6,
+      "cases_succeeded": 6,
+      "cases_problem": 0,
+      "fields_total": 6,
+      "fields_passed": 4
+    },
+    "candidate": {
+      "cases_total": 6,
+      "cases_succeeded": 4,
+      "cases_problem": 2,
+      "fields_total": 4,
+      "fields_passed": 1
+    },
+    "counts": {
+      "IMPROVED": 1,
+      "UNCHANGED_PASS": 0,
+      "UNCHANGED_FAIL": 1,
+      "REGRESSION": 2,
+      "EXECUTION_ERROR": 1,
+      "MISSING_RESULT": 1
+    },
+    "regressions_by_severity": {
+      "critical": 1,
+      "high": 1,
+      "medium": 0,
+      "low": 0
+    },
+    "candidate_schema_failures": 0
+  },
+  "regressions": [
+    {
+      "case_id": "z-critical",
+      "field_path": "total_amount",
+      "classification": "REGRESSION",
+      "severity": "critical",
+      "baseline_passed": true,
+      "candidate_passed": false,
+      "expected": "1180.00",
+      "baseline_actual": "1180.00",
+      "candidate_actual": "1200.00",
+      "baseline_reason": null,
+      "candidate_reason": "value_mismatch",
+      "candidate_detail": null,
+      "explanation": "baseline passed, candidate failed (value_mismatch)"
+    },
+    {
+      "case_id": "a-high",
+      "field_path": "vendor_name",
+      "classification": "REGRESSION",
+      "severity": "high",
+      "baseline_passed": true,
+      "candidate_passed": false,
+      "expected": "Northstar Supplies",
+      "baseline_actual": "Northstar Supplies",
+      "candidate_actual": "Northstar",
+      "baseline_reason": null,
+      "candidate_reason": "value_mismatch",
+      "candidate_detail": null,
+      "explanation": "baseline passed, candidate failed (value_mismatch)"
+    }
+  ],
+  "improvements": [
+    {
+      "case_id": "b-improved",
+      "field_path": "currency",
+      "classification": "IMPROVED",
+      "severity": "high",
+      "baseline_passed": false,
+      "candidate_passed": true,
+      "expected": "USD",
+      "baseline_actual": "GBP",
+      "candidate_actual": "USD",
+      "baseline_reason": "value_mismatch",
+      "candidate_reason": null,
+      "candidate_detail": null,
+      "explanation": "baseline failed (value_mismatch), candidate passed"
+    }
+  ],
+  "existing_failures": 1,
+  "execution_errors_and_missing_results": [
+    {
+      "case_id": "d-execution",
+      "field_path": "$case",
+      "classification": "EXECUTION_ERROR",
+      "severity": null,
+      "baseline_passed": null,
+      "candidate_passed": null,
+      "expected": null,
+      "baseline_actual": null,
+      "candidate_actual": null,
+      "baseline_reason": null,
+      "candidate_reason": null,
+      "candidate_detail": null,
+      "explanation": "candidate execution failed"
+    },
+    {
+      "case_id": "e-missing",
+      "field_path": "$case",
+      "classification": "MISSING_RESULT",
+      "severity": null,
+      "baseline_passed": null,
+      "candidate_passed": null,
+      "expected": null,
+      "baseline_actual": null,
+      "candidate_actual": null,
+      "baseline_reason": null,
+      "candidate_reason": null,
+      "candidate_detail": null,
+      "explanation": "candidate is missing"
+    }
+  ],
+  "limitations": "This report comes from deterministic field checks on the stated dataset. It does not guarantee correctness on documents outside the dataset.",
+  "candidate_total_latency_ms": 1400,
+  "candidate_estimated_cost": "0.0140"
+}
