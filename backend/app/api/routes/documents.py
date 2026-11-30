@@ -62,7 +62,24 @@ class RequestLimit(MultiPartException):
     pass
 
 
+class RolloverSafeUploadFile(UploadFile):
+    async def write(self, data: bytes) -> None:
+        # Starlette's in-memory write can synchronously roll the file over to disk.
+        if self._in_memory and self.size is not None:
+            if self.size + len(data) > MultiPartParser.max_file_size:
+                await run_in_threadpool(self.file.rollover)
+        await super().write(data)
+
+
 class UploadParser(MultiPartParser):
+    def on_headers_finished(self) -> None:
+        super().on_headers_finished()
+        file = self._current_part.file
+        if file is not None:
+            self._current_part.file = RolloverSafeUploadFile(
+                file.file, size=file.size, filename=file.filename, headers=file.headers
+            )
+
     async def parse(self) -> FormData:
         try:
             return await super().parse()

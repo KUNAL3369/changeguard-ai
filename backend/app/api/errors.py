@@ -20,6 +20,12 @@ class APIError(Exception):
         self.details = details or {}
 
 
+def is_versioned_route(request: Request) -> bool:
+    # Match the ASGI route path without reconstructing it from request headers.
+    path = request.scope["path"]
+    return path == "/api/v1" or path.startswith("/api/v1/")
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(APIError)
     async def api_error(request: Request, exc: APIError) -> JSONResponse:
@@ -32,7 +38,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        if request.url.path.startswith("/api/v1/"):
+        if is_versioned_route(request):
             return JSONResponse(
                 {
                     "error": {
@@ -47,7 +53,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
-        if request.url.path.startswith("/api/v1/"):
+        if is_versioned_route(request):
             code, message = {
                 404: ("not_found", "Resource not found"),
                 405: ("method_not_allowed", "Method not allowed"),
@@ -61,7 +67,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(SQLAlchemyError)
     async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
-        if request.url.path.startswith("/api/v1/"):
+        if is_versioned_route(request):
             return JSONResponse(
                 {
                     "error": {

@@ -1,13 +1,18 @@
 import logging
 import sys
 from base64 import urlsafe_b64decode
+from tempfile import SpooledTemporaryFile
+from threading import get_ident
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import httpx
 import pytest
+from starlette.requests import Request
 
 from app.adapters import storage as adapters
+from app.api.errors import is_versioned_route
+from app.api.routes.documents import RolloverSafeUploadFile
 from app.logging_config import SecretRedactingFilter
 from tests.test_documents import upload
 from tests.test_projects import create
@@ -94,3 +99,36 @@ def test_pdf_parser_diagnostics_omit_document_payload():
     )
     assert SecretRedactingFilter().filter(record)
     assert record.getMessage() == "PDF parser diagnostic"
+
+
+@pytest.mark.parametrize(
+    "path,expected",
+    [("/api/v1", True), ("/api/v1/projects", True), ("/api/v10", False), ("/health", False)],
+)
+def test_error_namespace_uses_routing_scope(path, expected):
+    assert is_versioned_route(Request({"type": "http", "path": path})) is expected
+
+
+@pytest.mark.asyncio
+async def test_upload_spool_rolls_over_off_the_event_loop(monkeypatch):
+    from starlette.formparsers import MultiPartParser
+
+    max_size = MultiPartParser.max_file_size
+    thread = get_ident()
+    with SpooledTemporaryFile(max_size=max_size) as spool:
+        upload_file = RolloverSafeUploadFile(spool, size=0)
+        rollover = spool.rollover
+        workers = []
+
+        def observe_rollover():
+            workers.append(get_ident())
+            rollover()
+
+        monkeypatch.setattr(spool, "rollover", observe_rollover)
+        await upload_file.write(b"x" * max_size)
+        assert not workers
+        await upload_file.write(b"y")
+        assert len(workers) == 1 and workers[0] != thread
+        assert upload_file.size == max_size + 1
+        await upload_file.seek(max_size)
+        assert await upload_file.read() == b"y"
