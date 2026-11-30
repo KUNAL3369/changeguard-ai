@@ -57,6 +57,9 @@ def evaluate_field(
             "an absent or null state cannot carry a value"
         )
 
+    if spec.evaluator_type in (EvaluatorType.JSON_SCHEMA, EvaluatorType.CUSTOM_RULE):
+        raise ValueError("case-level evaluator; use app.core.case_checks")
+
     if expected is None:
         if actual_state in (ValueState.ABSENT, ValueState.NULL):
             if spec.required:

@@ -11,6 +11,7 @@ from app.core.types import (
     FailureReason,
     FieldResult,
     FieldSpec,
+    RuleSpec,
     Severity,
     ValueState,
 )
@@ -168,3 +169,9 @@ def test_field_spec_tolerance_rejects_infinity() -> None:
 def test_field_spec_rejects_plain_string_date_order() -> None:
     with pytest.raises(ValueError, match="date_order"):
         FieldSpec("invoice_date", EvaluatorType.DATE, Severity.HIGH, date_order="dmy")
+
+
+@pytest.mark.parametrize("tolerance", [Decimal("-0.01"), Decimal("NaN"), Decimal("Infinity"), 0.02])
+def test_rule_spec_rejects_invalid_tolerance(tolerance: object) -> None:
+    with pytest.raises(ValueError, match="finite, nonnegative Decimal"):
+        RuleSpec("subtotal_plus_tax_equals_total", tolerance, Severity.HIGH)

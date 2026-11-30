@@ -41,6 +41,7 @@ class FailureReason(StrEnum):
     AMBIGUOUS = "ambiguous"
     SCHEMA_INVALID = "schema_invalid"
     RULE_FAILED = "rule_failed"
+    INPUTS_UNAVAILABLE = "inputs_unavailable"
     EVIDENCE_UNVERIFIED = "evidence_unverified"
     TOLERANCE_EXCEEDED = "tolerance_exceeded"
 
@@ -89,6 +90,21 @@ class FieldSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class RuleSpec:
+    rule: str
+    tolerance: Decimal
+    severity: Severity
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.tolerance, Decimal)
+            or not self.tolerance.is_finite()
+            or self.tolerance < Decimal("0")
+        ):
+            raise ValueError("rule tolerance must be a finite, nonnegative Decimal")
+
+
+@dataclass(frozen=True, slots=True)
 class FieldResult:
     field_path: str
     expected: object | None
@@ -103,6 +119,7 @@ class FieldResult:
     evaluator_version: str = EVALUATOR_VERSION
     normalized_expected: object | None = None
     normalized_actual: object | None = None
+    detail: str | None = None
 
     def __post_init__(self) -> None:
         if not self.passed and self.failure_reason is None:

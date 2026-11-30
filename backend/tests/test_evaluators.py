@@ -48,12 +48,13 @@ def test_evaluate_field_null_state_with_value_raises_value_error() -> None:
         evaluate_field("INV-1042", "INV-1042", _spec(), actual_state=ValueState.NULL)
 
 
-def test_unimplemented_evaluator_raises_not_implemented() -> None:
-    with pytest.raises(NotImplementedError, match="json_schema"):
+@pytest.mark.parametrize("evaluator_type", [EvaluatorType.JSON_SCHEMA, EvaluatorType.CUSTOM_RULE])
+def test_case_level_evaluators_are_rejected_by_evaluate_field(evaluator_type: EvaluatorType) -> None:
+    with pytest.raises(ValueError, match="case-level evaluator; use app.core.case_checks"):
         evaluate_field(
             {},
             {},
-            _spec(EvaluatorType.JSON_SCHEMA, field_path="$"),
+            _spec(evaluator_type, field_path="$"),
             actual_state=ValueState.PRESENT,
         )
 

@@ -12,6 +12,7 @@ dependencies = [
     "pydantic-settings==2.3.*",
     "alembic==1.13.*",
     "python-dotenv==1.0.*",
+    "jsonschema>=4.26.0",
 ]
 
 [dependency-groups]
