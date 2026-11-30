@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.errors import install_error_handlers
 from app.api.routes.health import router as health_router
 from app.config import get_settings
 from app.db.session import engine
@@ -25,6 +26,8 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+install_error_handlers(app)
 
 # Health endpoints at root level (per ARCHITECTURE.md decision 013)
 app.include_router(health_router)

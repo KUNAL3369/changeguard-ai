@@ -1,7 +1,7 @@
 import os
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     secret_key: str = Field(..., validation_alias="SECRET_KEY")
     log_level: str = Field("INFO", validation_alias="LOG_LEVEL")
     max_upload_mb: int = Field(10, validation_alias="MAX_UPLOAD_MB")
+
+    # Empty mode leaves authentication disabled.
+    supabase_auth_mode: str = Field("", validation_alias="SUPABASE_AUTH_MODE")
+    supabase_url: str = Field("", validation_alias="SUPABASE_URL")
+    supabase_jwt_audience: str = Field("authenticated", validation_alias="SUPABASE_JWT_AUDIENCE")
+    supabase_jwt_secret: SecretStr | None = Field(None, validation_alias="SUPABASE_JWT_SECRET")
 
     @property
     def database_url_sync(self) -> str:
