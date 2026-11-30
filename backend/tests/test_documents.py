@@ -166,19 +166,8 @@ def test_local_expiry_and_no_overwrite(tmp_path, monkeypatch):
     link = storage.sign(key, doc, owner)
     ticket = parse_qs(urlsplit(link).query)["download_ticket"][0]
     assert storage.redeem(doc, ticket) == owner
-    monkeypatch.setattr(
-        adapters.jwt.api_jwt,
-        "datetime",
-        type(
-            "Clock",
-            (),
-            {
-                "now": staticmethod(
-                    lambda tz: __import__("datetime").datetime.fromtimestamp(4_000_000_000, tz)
-                )
-            },
-        ),
-    )
+    issued_at = adapters.time()
+    monkeypatch.setattr(adapters, "time", lambda: issued_at + adapters.LINK_TTL + 1)
     with pytest.raises(adapters.StorageError):
         storage.redeem(doc, ticket)
 

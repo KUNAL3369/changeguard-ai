@@ -1,6 +1,8 @@
 """Private storage adapters for invoice PDFs."""
 
 import re
+from base64 import urlsafe_b64encode
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfileobj
 from time import time
@@ -9,7 +11,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
-import jwt
+from cryptography.fernet import Fernet, InvalidToken
 
 LINK_TTL = 300
 _KEY = re.compile(r"[0-9a-f]{32}\.pdf")
@@ -38,7 +40,8 @@ class LocalStorage:
         self.root = root.resolve()
         if self.root == self.root.parent:
             raise StorageError("Invalid private root")
-        self.secret = secret
+        digest = sha256(b"changeguard:local-download:v1\0" + secret.encode()).digest()
+        self.tickets = Fernet(urlsafe_b64encode(digest))
 
     def path(self, key: str) -> Path:
         target = self.root / safe_key(key)
@@ -69,15 +72,8 @@ class LocalStorage:
     def sign(self, key: str, document: UUID, owner: UUID) -> str:
         if not self.path(key).is_file():
             raise StorageError("Private object unavailable")
-        ticket = jwt.encode(
-            {
-                "aud": "changeguard-download",
-                "sub": str(owner),
-                "document": str(document),
-                "exp": int(time()) + LINK_TTL,
-            },
-            self.secret,
-            algorithm="HS256",
+        ticket = self.tickets.encrypt_at_time(document.bytes + owner.bytes, int(time())).decode(
+            "ascii"
         )
         return f"/api/v1/documents/{document}/content?download_ticket={ticket}"
 
@@ -85,17 +81,11 @@ class LocalStorage:
         if len(ticket) > 2048:
             raise StorageError("Invalid download ticket")
         try:
-            claims = jwt.decode(
-                ticket,
-                self.secret,
-                algorithms=["HS256"],
-                audience="changeguard-download",
-                options={"require": ["aud", "sub", "exp", "document"]},
-            )
-            if claims["document"] != str(document):
+            claims = self.tickets.decrypt_at_time(ticket, ttl=LINK_TTL, current_time=int(time()))
+            if len(claims) != 32 or claims[:16] != document.bytes:
                 raise ValueError("Incorrect document")
-            return UUID(claims["sub"])
-        except (jwt.PyJWTError, TypeError, ValueError, OverflowError):
+            return UUID(bytes=claims[16:])
+        except (InvalidToken, ValueError):
             raise StorageError("Invalid download ticket") from None
 
 

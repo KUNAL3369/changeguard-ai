@@ -6,7 +6,7 @@ from pydantic import model_validator
 
 from app.api.auth import AuthenticatedUser
 from app.api.dependencies import Database, Limit, Offset
-from app.api.schemas import Name, Page, ProjectResult, RequestBody
+from app.api.schemas import DBText, Name, Page, ProjectResult, RequestBody
 from app.services import projects
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -14,13 +14,13 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 
 class ProjectCreate(RequestBody):
     name: Name
-    description: str | None = None
+    description: DBText | None = None
     document_type: Literal["invoice"]
 
 
 class ProjectPatch(RequestBody):
     name: Name | None = None
-    description: str | None = None
+    description: DBText | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:

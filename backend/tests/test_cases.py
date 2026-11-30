@@ -127,12 +127,14 @@ def test_initial_expected_failure_rolls_back_case(
         return original(self)
 
     monkeypatch.setattr(Session, "commit", fail_expected)
-    with pytest.raises(SQLAlchemyError):
-        client.post(
-            f"/api/v1/projects/{project}/test-cases",
-            headers=m3_headers(owner),
-            json={"name": "Fails", "document_id": doc, "expected": {}},
-        )
+    response = client.post(
+        f"/api/v1/projects/{project}/test-cases",
+        headers=m3_headers(owner),
+        json={"name": "Fails", "document_id": doc, "expected": {}},
+    )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "database_unavailable"
+    assert "simulated commit failure" not in response.text
     assert (
         db_session.scalar(select(CaseRecord).where(CaseRecord.project_id == UUID(project))) is None
     )

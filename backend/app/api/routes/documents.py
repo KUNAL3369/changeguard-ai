@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from python_multipart.exceptions import MultipartParseError
@@ -158,7 +158,15 @@ def get_document(document_id: UUID, user: AuthenticatedUser, db: Database):
 
 
 @router.get("/documents/{document_id}/download")
-def download(document_id: UUID, user: AuthenticatedUser, db: Database, storage: PrivateStorage):
+def download(
+    document_id: UUID,
+    response: Response,
+    user: AuthenticatedUser,
+    db: Database,
+    storage: PrivateStorage,
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
     row = documents.own_document(db, user.id, document_id)
     try:
         return {

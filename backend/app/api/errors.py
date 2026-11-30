@@ -1,7 +1,12 @@
 from fastapi import FastAPI, Request
-from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException
 
 
 class APIError(Exception):
@@ -39,3 +44,32 @@ def install_error_handlers(app: FastAPI) -> None:
                 status_code=422,
             )
         return await request_validation_exception_handler(request, exc)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+        if request.url.path.startswith("/api/v1/"):
+            code, message = {
+                404: ("not_found", "Resource not found"),
+                405: ("method_not_allowed", "Method not allowed"),
+            }.get(exc.status_code, ("http_error", "Request failed"))
+            return JSONResponse(
+                {"error": {"code": code, "message": message, "details": {}}},
+                status_code=exc.status_code,
+                headers=exc.headers,
+            )
+        return await http_exception_handler(request, exc)
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        if request.url.path.startswith("/api/v1/"):
+            return JSONResponse(
+                {
+                    "error": {
+                        "code": "database_unavailable",
+                        "message": "Database operation failed",
+                        "details": {},
+                    }
+                },
+                status_code=503,
+            )
+        raise exc

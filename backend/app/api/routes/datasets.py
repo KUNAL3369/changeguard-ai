@@ -7,7 +7,7 @@ from pydantic import Field, StrictBool, StrictStr, model_validator
 
 from app.api.auth import AuthenticatedUser
 from app.api.dependencies import Database, Limit, Offset
-from app.api.schemas import Name, Page, RequestBody, ResultModel
+from app.api.schemas import DBText, Name, Page, RequestBody, ResultModel
 from app.core.normalizers import parse_decimal
 from app.core.types import DateOrder, EvaluatorType, FieldSpec, Severity
 from app.services import datasets
@@ -49,7 +49,7 @@ class SpecBody(RequestBody):
 
 class DatasetCreate(RequestBody):
     name: Name
-    description: str | None = None
+    description: DBText | None = None
     test_case_ids: list[UUID] = Field(min_length=1)
     field_specs: dict[str, SpecBody] = Field(min_length=1)
 

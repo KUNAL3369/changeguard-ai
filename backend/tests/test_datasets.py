@@ -183,8 +183,10 @@ def test_failed_pin_commit_rolls_back_dataset(
         return original(self)
 
     monkeypatch.setattr(Session, "commit", fail)
-    with pytest.raises(SQLAlchemyError):
-        create_set(client, m3_headers(owner), project, [row["id"]])
+    response = create_set(client, m3_headers(owner), project, [row["id"]])
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "database_unavailable"
+    assert "simulated pin failure" not in response.text
     assert (
         db_session.scalar(select(DatasetVersion).where(DatasetVersion.project_id == UUID(project)))
         is None

@@ -2,9 +2,22 @@ from datetime import datetime
 from typing import Annotated, Generic, TypeVar
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+def valid_database_text(value: str) -> str:
+    value.encode("utf-8")
+    if chr(0) in value:
+        raise ValueError("Invalid text")
+    return value
+
+
+DBText = Annotated[str, AfterValidator(valid_database_text)]
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+    AfterValidator(valid_database_text),
+]
 T = TypeVar("T")
 
 
