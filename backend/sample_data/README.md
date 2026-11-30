@@ -22,3 +22,13 @@ The generator uses seed `20260101` and rounds taxes half-up with Decimal. It ren
 Each layout has five invoices. Visible dates use ISO, abbreviated English month, full English month, and day-first slash formats. The PDFs show USD, EUR, GBP, and INR using codes and symbols, including selectable `Rs.` next to the drawn rupee symbol. Amounts include plain numbers, western thousands separators, and Indian grouping. Some invoices omit tax, round fractional tax to cents, or include a purchase order as a distractor.
 
 Five invoices are tagged `hard`. Two include competing totals, one includes look-alike identifiers, one is tagged for totals on page 2, and one draws the text in a different order from its visual layout.
+
+## Import through the M3 API
+
+Start a migrated development API with configured JWT verification and private storage. Set `CHANGEGUARD_TOKEN` in the process environment to an authenticated user's unexpired access token. From the backend directory, run:
+
+```powershell
+uv run --frozen python sample_data/import_dataset.py --api-url http://127.0.0.1:8001
+```
+
+Use HTTPS for remote APIs. The importer creates a new project on each run, uploads 25 PDFs, creates their cases, and verifies the dataset's pinned expected values. Success prints the project ID, dataset ID, and case count. A failure exits nonzero and reports the new project and completed case count when available. Partial imports remain available to their owner for inspection or archival.
