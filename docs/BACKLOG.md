@@ -13,14 +13,14 @@
 - [x] T08 exact + required evaluators + tests. Done: `evaluate_field(expected, actual, spec, *, actual_state)` in `backend/app/core/evaluators.py`; `ValueState`, `UNEXPECTED_VALUE`, `VALUE_MISMATCH`, `actual_state` added to core types; 69 tests passed + ruff clean on 2026-11-26 (evidence in PROGRESS.md); committed, not pushed.
 - [x] T09 normalized_string evaluator + tests. Done: `app/core/normalizers.py` (`normalize_text`: NFC → whitespace collapse → optional casefold) + type-strict `normalized_string` dispatch in `evaluate_field`; `FieldSpec.case_sensitive`, `FieldResult.normalized_expected/normalized_actual`; `107 passed` + `All checks passed!` (ruff) on 2026-11-26 (evidence in PROGRESS.md); committed, not pushed.
 - [x] T10 numeric evaluator (Decimal, tolerance) + boundary tests. Done: `parse_decimal` + `numeric` dispatch, `FieldSpec.tolerance`, `TOLERANCE_EXCEEDED`; ADR-041..043 close the numeric part of O8; `173 passed` + ruff clean on 2026-11-26 (evidence in PROGRESS.md); committed, not pushed.
-- [x] T10b numeric hardening. Done: trailing/bare decimal point (`5.`, `.5`) now `unparseable`; the non-`Decimal`/non-finite `FieldSpec.tolerance` guards have tests; empty-string routing confirmed (`required` to `EMPTY`, optional to `UNPARSEABLE`, ADR-045); NaN/Infinity actual to `UNPARSEABLE`, NaN expected to `ValueError`; `185 passed` + ruff clean on 2026-11-29.
-- T11 date evaluator + ambiguity tests.
-- T12 json_schema + custom_rule evaluators + tests.
-- T13 `evaluate_case` + tests.
-- T14 regression classifier (one test per precedence row).
-- T15 policy engine (PASS/REVIEW/FAIL, zero-case FAIL).
-- T16 Markdown + JSON report renderer (golden-file tests).
-- T17 Synthetic invoice generator + ground_truth.json (deterministic seed).
+- [x] T10b Numeric hardening and tolerance guard coverage. Commit `9b43a3c`. 185 tests passed, Ruff clean.
+- [x] T11 Date evaluator and ambiguity coverage. Commit `1cd5ada`. 234 tests passed, Ruff clean.
+- [x] T12 JSON Schema and subtotal/tax/total case-level validation. Commit `43cb25c`. 261 tests passed, Ruff clean.
+- [x] T13 Ordered case evaluation with field, schema, and rule results. Commit `aa3ed77`. 274 tests passed, Ruff clean.
+- [x] T14 Case and field regression classification with precedence coverage. Commit `dd8f41b`. 294 tests passed, Ruff clean.
+- [x] T15 Release policy and exact Decimal thresholds. Commit `37b373c`. 314 tests passed, Ruff clean.
+- [x] T16 Deterministic Markdown and JSON reports with reviewed golden files. Commit `0e730cd`. 321 tests passed, Ruff clean.
+- [x] T17 Reproducible 25-invoice dataset and binary checkout verification. Commit `47ac3c0`. 325 tests passed, Ruff clean.
 
 ## M3 Projects and datasets (~6 days)
 - T06 `get_current_user` dependency (Supabase JWT; check docs for verification mode, O3) + test override. Done when: protected route 401 without token, 200 with a valid test token. (Moved from M1; starts only after M1/M2 review.)

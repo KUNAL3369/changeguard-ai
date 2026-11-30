@@ -1,11 +1,11 @@
 # Progress Log (update at the end of every session)
 
 ## Current state
-- Milestone: M2 (owner approved M1 only)
-- Last completed ticket: T10b (numeric hardening: trailing/bare decimal point rejected; tolerance guards covered by tests). T10 is committed on `m2-evaluation-core`, NOT pushed
-- Next ticket: M2 T11 (date evaluator — owner will ask yes/no questions first because `03/04/2026` is ambiguous)
-- Notes: PR #1 merged (`36ab80b`) and PR #2 merged (`87804f8`, contains T07+T08+CI; CI run `45822928737` succeeded in 40s). `m2-evaluation-core` on origin is at `d37baf2` (T09, pushed after verification); the T10 commit exists locally only. Git email is now `kunal.prabhakar3369@gmail.com`; earlier commits keep `kunal@example.com`.
-- Test baseline (2026-11-29): **185 passed**, ruff clean — boundary 4, types 13, db 2, evaluators 106, health 5, logging 11, normalizers 44. The `verify` container runs the same commands against this tree via the bind mount.
+- Milestone: M2 evaluation core implemented and verified. Technical Lead approval remains pending.
+- Last completed ticket: T17, deterministic synthetic invoices and binary checkout protection (`47ac3c0`).
+- Next step: Technical Lead review of M2.
+- Notes: PR #1 (`36ab80b`) and PR #2 (`87804f8`) merged previously. M2 ticket commits are on `m2-evaluation-core`.
+- Latest verified baseline (2026-11-30): 325 pytest cases passed and Ruff reported `All checks passed!`.
 
 ## Verified facts (only things actually run and seen on 2026-11-24)
 - `docker info` → Docker Desktop Server 29.7.2 active and healthy
@@ -159,3 +159,30 @@
 - Added `test_numeric_nan_decimal_actual_fails_unparseable`, `test_numeric_infinity_decimal_actual_fails_unparseable` and `test_numeric_nan_expected_raises_value_error` (a `Decimal("NaN")` in the dataset is a `ValueError`, not a silently-passing comparison), plus `test_numeric_sub_cent_difference_above_tolerance_fails` (`1200.020000001` vs `1200.00` at tolerance `0.02`) and `test_numeric_decimal_expected_with_grouped_string_actual_passes`.
 - Docs: ADR-045 in `docs/DECISIONS.md`, the decimal-point rule in `docs/EVALUATION_ENGINE.md`, this entry and the current-state block.
 - Verified: `uv run pytest -q` → `185 passed, 2 warnings in 24.16s` (173 + 12 new); `uv run ruff check .` → `All checks passed!`. Per-file: boundary 4, types 13, db 2, evaluators 106, health 5, logging 11, normalizers 44 (sum 185). No application behavior changed beyond the decimal-point rule. Not committed.
+
+### 2026-11-30 (M2 evaluation core)
+
+| Ticket | Commit | Tests passed | Change |
+|---|---|---:|---|
+| T10b | `9b43a3c` | 185 | Numeric hardening and tolerance guard coverage |
+| T11 | `1cd5ada` | 234 | Date evaluator and ambiguity coverage |
+| T12 | `43cb25c` | 261 | JSON Schema and subtotal/tax/total case-level validation |
+| T13 | `aa3ed77` | 274 | Ordered case evaluation with field, schema, and rule results |
+| T14 | `dd8f41b` | 294 | Case and field regression classification with precedence coverage |
+| T15 | `37b373c` | 314 | Release policy and exact Decimal thresholds |
+| T16 | `0e730cd` | 321 | Deterministic Markdown and JSON reports with reviewed golden files |
+| T17 | `47ac3c0` | 325 | Reproducible 25-invoice dataset and binary checkout verification |
+
+The T17 Docker gate passed with 325 tests, zero failures, zero skips, and two dependency deprecation
+warnings. Ruff passed. The boundary suite and float guard passed with the full suite. Locked
+dependencies are jsonschema 4.26.0 (MIT, runtime), ReportLab 5.1.2 (BSD, dev), and pypdf 7.2.0
+(BSD-3-Clause, dev).
+
+Two independent generations matched the SHA-256 hashes of the 25 fixtures and ground truth.
+All 25 originals, staged blobs, checkout-filter outputs, and isolated checkout files matched after
+the approved scoped Git binary attribute. Visual review covered all 30 pages and every hard case.
+Poppler's local ArialUnicode and Symbol display-font warnings had no observed effect on rendering
+or text extraction. Starlette 0.37.2 still uses the deprecated multipart import and AnyIO
+BlockingPortal alias. The Technical Lead accepted these warnings as non-blocking.
+
+Final milestone verification on the Docker verification service collected 325 tests in 13 files. The verbose run passed all 325 tests in 10.38 seconds, with zero failures, zero skips, and the two warnings above. Ruff reported `All checks passed!`.
