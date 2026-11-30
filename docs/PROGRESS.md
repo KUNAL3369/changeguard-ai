@@ -5,6 +5,8 @@
 - Last completed ticket: T17, deterministic synthetic invoices and binary checkout protection (`47ac3c0`).
 - Next step: Technical Lead review of M2.
 - Notes: PR #1 (`36ab80b`) and PR #2 (`87804f8`) merged previously. M2 ticket commits are on `m2-evaluation-core`.
+- Local verification uses a built snapshot and disposable PostgreSQL. Rebuild before verifying changed code or dependencies.
+- The local dev profile uses Compose Watch to sync eligible backend files and reload the API on loopback.
 - Latest verified baseline (2026-11-30): 325 pytest cases passed and Ruff reported `All checks passed!`.
 
 ## Verified facts (only things actually run and seen on 2026-11-24)
@@ -152,6 +154,25 @@
 - Updated `EVALUATION_ENGINE.md` (numeric rules + rejected formats + casefold known limit), `DECISIONS.md` (ADR-041..044, O8 numeric closed), `PROGRESS.md`, `BACKLOG.md`.
 - Verified: 173 passed; ruff clean; per-file counts 4/9/2/100/5/11/42 = 173. One local commit for T10; not pushed; T11 not started.
 
+### 2026-11-27 (T05b local verification container, historical)
+- Added `backend/Dockerfile` (`python:3.12-slim` + `uv 0.11.26` copied from `ghcr.io/astral-sh/uv`; `uv sync --frozen` in two layers so dependencies are cached separately from source) and `backend/.dockerignore` (excludes `.venv`, caches, `*.egg-info`, `.env`).
+- Image env: `UV_PROJECT_ENVIRONMENT=/opt/venv` (venv outside `/app`, so the bind mount cannot hide it and the host `.venv` is never used), `PATH=/opt/venv/bin:$PATH` (so `alembic`/`ruff`/`pytest` resolve), `UV_FROZEN=1` (the `uv run alembic` call inside `tests/conftest.py` cannot rewrite `uv.lock`).
+- Added a profile-gated `verify` service to `docker-compose.yml`: builds `./backend`, `depends_on` `db` healthy, `POSTGRES_HOST=db`, `POSTGRES_PORT=5432`, DB credentials from `.env`, shared fake `SECRET_KEY` (see `x-backend-env`, not a secret), bind mount `./backend:/app`, command `alembic upgrade head && ruff check . && pytest -v`.
+- First run failed with `sh: 1: alembic: not found` (exit 127) because `/opt/venv/bin` was not on `PATH`; fixed by adding it to `ENV PATH` and rebuilding.
+- Verified with `db` stopped beforehand: `docker compose --profile verify run --rm verify` started `changeguard-db`, waited for healthy, ran alembic, printed `All checks passed!`, then `173 passed, 2 warnings in 7.54s` — exit code 0.
+- Bind-mount proof: a file created on the host was readable at `/app/...` in the container, and `import app.core.types` resolved to `/app/app/core/types.py` (the mount, not site-packages).
+- Documented in `README.md` (one command, rebuild note, single-file test form), `docs/BACKLOG.md` (T05b), and the current-state block above. No application code changed; `173` tests and ruff results are unchanged.
+
+### 2026-11-28 (dev service: code updates inside Docker, historical)
+- Added a profile-gated `dev` service to `docker-compose.yml` so the API runs in Docker and host code edits take effect there without a rebuild.
+- Attempt 1 — bind mount + `uvicorn --reload`: the container saw host edits immediately (`tail -2 /app/app/main.py` showed the new line) but uvicorn never reloaded; Windows bind mounts do not deliver inotify events, so `--reload` is inert here. Reverted that file with `git checkout --`.
+- Attempt 2 — `develop.watch` with `action: sync+restart` alongside the bind mount: `docker compose watch` refused to start with `path 'D:\changeguard-ai\backend' also declared by a bind mount volume, this path won't be monitored!` and `none of the selected services is configured for watch` (exit 1).
+- Final — `dev` has no bind mount; `develop.watch: action: sync` copies `./backend` into `/app`, and uvicorn runs `--reload --reload-dir /app`. Writes into the container filesystem do raise inotify events.
+- Verified: `docker compose --profile dev watch` → `Watch enabled`; `/health` and `/ready` both 200. Appending a comment to `app/main.py` produced `Syncing service "dev" after 1 changes were detected` and `WARNING: WatchFiles detected changes in 'app/main.py'. Reloading...`, a new server process started, and the line was visible inside the container; `/health` stayed 200. Reverting the file produced the same sync + reload and `git status --short backend/app/main.py` was empty.
+- Consolidated the duplicated service environment into a top-level `x-backend-env` anchor (`SECRET_KEY: local-docker-not-a-secret`, fake local value) shared by `verify` and `dev`; `docker compose --profile dev --profile verify config --services` → `db`, `dev`, `verify`.
+- Cleanup: watch process stopped, `changeguard-dev-1` removed, `changeguard-db` left running and healthy. No application code changed; the 173-test suite is untouched.
+- Documented in `README.md` (watch command, why not a bind mount, rebuild rule) and `docs/BACKLOG.md` (T05b scope).
+
 ### 2026-11-29 (T10b numeric hardening)
 - Both pending `FieldSpec` tolerance hardenings are **kept** and are now covered by tests: `test_field_spec_tolerance_rejects_str`, `..._rejects_float` (both expect `ValueError` matching `decimal.Decimal`), `..._rejects_nan`, `..._rejects_infinity` (both expect `ValueError` matching `finite`). Previously only the negative-tolerance guard had a test, so a refactor could have dropped the type/finiteness guards silently.
 - Rejected trailing and bare decimal points: `_AMOUNT_RE` fraction group changed from `(?:\\.(?P<frac>[0-9]*))?` to `(?:\\.(?P<frac>[0-9]+))?`. `"5."` and `".5"` are now `unparseable` instead of parsing as `5` / `0.5`. Added both strings to the `test_parse_decimal_rejects_bad_strings` parametrization and added evaluator-level coverage (`test_numeric_trailing_dot_actual_fails_unparseable_when_optional`).
@@ -186,3 +207,7 @@ or text extraction. Starlette 0.37.2 still uses the deprecated multipart import 
 BlockingPortal alias. The Technical Lead accepted these warnings as non-blocking.
 
 Final milestone verification on the Docker verification service collected 325 tests in 13 files. The verbose run passed all 325 tests in 10.38 seconds, with zero failures, zero skips, and the two warnings above. Ruff reported `All checks passed!`.
+
+### M2 integration infrastructure
+
+The optional Docker profiles now use a private, temporary PostgreSQL service with a dedicated local password. Verification runs from the built source snapshot without a host bind mount. Git, the build context, and Compose Watch exclude local environment files while retaining the example template. The original 173-test run above describes the earlier container configuration.

@@ -6,6 +6,7 @@
 - [x] T03 Typed settings (pydantic-settings), `.env.example`, secret-redaction in logging. Done when: no URL/password in logs (test).
 - [x] T04 Pytest setup with separate test DB fixture. Done: health/ready tests pass against real Postgres; 18 tests passed on 2026-11-25; CI green.
 - [x] T05 GitHub Actions: lint + tests on PR. Done: PR #1 green check (`Lint and test` SUCCESS, 27s) on 2026-11-25.
+- [x] T05b Local verification container and Compose Watch. The original verification run passed 173 tests on 2026-11-27. This is historical evidence. The current profiles use frozen dependencies and disposable PostgreSQL. See PROGRESS.md for the integration gate.
 **M1 verification (owner approved M1 only; PR #1 MERGED as true merge commit `36ab80b`):** clean clone → compose up → alembic upgrade → uvicorn → curl.exe health/ready → pytest → CI green.
 
 ## M2 Evaluation core — pure Python (~8 days)
