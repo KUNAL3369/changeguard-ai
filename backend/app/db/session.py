@@ -10,6 +10,7 @@ settings = Settings()
 engine = create_engine(
     settings.database_url_sync,
     pool_pre_ping=True,
+    hide_parameters=True,
     pool_size=5,
     max_overflow=10,
 )

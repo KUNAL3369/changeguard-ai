@@ -1,4 +1,6 @@
-# Data Model (logical design; refine types/indexes in the migration ticket)
+# Data Model
+
+Projects through dataset pins are implemented in M3. Later milestone tables remain logical designs.
 
 Conventions: UUID PKs, `timestamptz` UTC, JSONB where noted, snake_case. "imm" = immutable after
 insert (enforced in service layer and tested; DB triggers optional later).
@@ -7,11 +9,11 @@ No users table: `owner_id` is the Supabase auth user id (UUID). Do not store pas
 | Table | Columns | Constraints / notes |
 |---|---|---|
 | projects | id, owner_id, name, description, document_type, created_at, updated_at, archived_at | index owner_id |
-| documents | id, project_id, original_filename, storage_key, content_type, size_bytes, sha256, page_count, created_at | UNIQUE(project_id, sha256); storage_key generated |
-| test_cases | id, project_id, document_id, name, tags jsonb, created_at, archived_at | |
-| expected_outputs (imm) | id, test_case_id, version int, expected_json jsonb, created_at | UNIQUE(test_case_id, version); edit = new row |
-| dataset_versions (imm) | id, project_id, version_number, name, description, field_specs jsonb, created_at, created_by | UNIQUE(project_id, version_number) |
-| dataset_version_cases (imm) | dataset_version_id, test_case_id, expected_output_id | composite PK |
+| documents | id, project_id, original_filename, storage_key, content_type, size_bytes, sha256, page_count, created_at | UNIQUE(project_id, sha256); storage_key unique and generated, positive size and page count |
+| test_cases | id, project_id, document_id, name, tags jsonb, created_at, archived_at | project index, composite FK binds document to project |
+| expected_outputs (imm) | id, test_case_id, version int, expected_json jsonb, created_at | UNIQUE(test_case_id, version), positive version, edits append a row |
+| dataset_versions (imm) | id, project_id, version_number, name, description, field_specs jsonb, created_at, created_by | UNIQUE(project_id, version_number), positive version |
+| dataset_version_cases (imm) | dataset_version_id, test_case_id, expected_output_id, project_id | composite PK on dataset/case, composite FKs bind dataset and case to project and expected output to case |
 | workflow_versions (imm*) | id, project_id, version_number, name, provider, model_identifier, prompt_template, prompt_hash, extraction_schema jsonb, config jsonb, notes, is_baseline bool, created_at | *only is_baseline mutable; NO secrets; UNIQUE(project_id, version_number) |
 | evaluation_runs | id, project_id, dataset_version_id, workflow_version_id, status, total_cases, completed_cases, failed_cases, claimed_at, heartbeat_at, started_at, completed_at, total_latency_ms, total_tokens, estimated_cost, error_summary, evaluator_version, app_version | statuses in ARCHITECTURE.md |
 | case_results | id, run_id, test_case_id, status, raw_output jsonb, normalized_output jsonb, execution_error, attempts, latency_ms, token_usage jsonb, provider_used, model_used, created_at | UNIQUE(run_id, test_case_id) |
@@ -43,7 +45,9 @@ Deferred: audit_events.
   "total_amount":   {"evaluator":"numeric","tolerance":"0.02","severity":"critical","required":true}
 }
 ```
-Optional custom rules live beside field_specs, e.g. `{"rule":"subtotal_plus_tax_equals_total","tolerance":"0.02","severity":"high"}`.
+M3 accepts top-level field specs with `exact`, `normalized_string`, `numeric`, and `date` evaluators.
+`case_sensitive`, `tolerance`, and `date_order` are evaluator-specific. Numeric tolerance uses a JSON
+string. JSON Schema and custom rules remain M2 case-level checks outside the M3 field-spec payload.
 
 ## Expected output example (synthetic)
 ```json
@@ -63,7 +67,18 @@ Optional fields (e.g. tax_amount on a tax-free invoice) use null in expected out
 ]}
 ```
 
-## Integrity rules to test
+## M3 migrations and historical integrity
+
+- `22c2abd61d28` is the M2 baseline. `31d3a0846f10` adds projects, documents, cases, and expected
+  outputs. `41d3a0846f10` adds dataset versions and case pins.
+- Historical references use restrictive deletes. The public API appends expected versions and
+  dataset versions. It exposes no destructive history operation.
+- Writers lock the project row before locking case rows. Dataset creation locks selected cases in
+  stable UUID order. Version allocation and every pin commit together.
+- Case names and tags remain live metadata. Dataset field specs and expected-output references
+  remain fixed.
+
+## Integrity rules
 Dataset creation pins current expected_output_id per case and rejects cases without expected output or
 from another project. Editing expected values never alters existing dataset versions. Runs cannot be
 created against another project's dataset/workflow. Comparing runs on different dataset versions → 422.

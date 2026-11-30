@@ -14,6 +14,9 @@ SENSITIVE_PATTERNS: list[Pattern[str]] = [
     # Secret key patterns
     re.compile(r"(secret[\"']?\s*[:=]\s*[\"']?)[^\"'\s]+", re.IGNORECASE),
     re.compile(r"(api[_-]?key[\"']?\s*[:=]\s*[\"']?)[^\"'\s]+", re.IGNORECASE),
+    # Signed download links can be logged as URL arguments.
+    re.compile(r"(/api/v1/documents/[0-9a-f-]+/content\?)[^\s]+", re.IGNORECASE),
+    re.compile(r"(/storage/v1/object/sign/[^?\s]+\?)[^\s]+", re.IGNORECASE),
     # JWT tokens
     re.compile(r"(Bearer\s+)[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+"),
     # Generic key=value patterns where value looks like a secret
@@ -29,6 +32,15 @@ class SecretRedactingFilter(logging.Filter):
         self.extra_secrets = extra_secrets or []
 
     def filter(self, record: logging.LogRecord) -> bool:
+        if record.name == "pypdf" or record.name.startswith("pypdf."):
+            # Third-party parser diagnostics may contain data from the private PDF.
+            record.msg = "PDF parser diagnostic"
+            record.args = ()
+            record.exc_info = None
+            record.exc_text = None
+            record.stack_info = None
+            return True
+
         # Redact in the main message
         if isinstance(record.msg, str):
             record.msg = self._redact(record.msg)
@@ -80,6 +92,10 @@ def setup_logging(log_level: str = "INFO") -> None:
         extra_secrets=[
             settings.secret_key,
             settings.postgres_password,
+            settings.supabase_jwt_secret.get_secret_value() if settings.supabase_jwt_secret else "",
+            settings.supabase_storage_key.get_secret_value()
+            if settings.supabase_storage_key
+            else "",
         ]
     )
 
@@ -95,9 +111,7 @@ def setup_logging(log_level: str = "INFO") -> None:
     handler = logging.StreamHandler()
     handler.setLevel(getattr(logging, log_level.upper(), logging.INFO))
     handler.addFilter(redacting_filter)
-    handler.setFormatter(
-        logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
-    )
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     root_logger.addHandler(handler)
 
     # Ensure SQLAlchemy doesn't log SQL with parameters

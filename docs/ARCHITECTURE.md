@@ -22,7 +22,7 @@ PostgreSQL  +  private object storage (Supabase Storage) for PDFs
   Provide a mock/fake implementation of each for tests.
 - Supabase appears ONLY in the auth dependency and the storage adapter. The storage adapter also has a local-disk implementation for dev/tests.
 
-## Background execution
+## Background execution (M4 design)
 - `POST evaluation-runs` creates a run (PENDING) and returns immediately.
 - Worker (`python -m app.worker`) claims PENDING runs with `SELECT ... FOR UPDATE SKIP LOCKED`,
   sets RUNNING, writes `heartbeat_at` periodically, processes cases with a bounded semaphore
@@ -38,7 +38,8 @@ PARTIAL (some cases EXECUTION_ERROR), FAILED (run-level failure), CANCELLED.
 Only COMPLETED/PARTIAL runs can be compared. Case statuses: PENDING, RUNNING, SUCCEEDED, EXECUTION_ERROR.
 
 ## Document handling
-- Text-layer PDFs only. Extract text per page (pdfplumber or pypdf; check PyMuPDF license before use).
+- M3 checks upload bytes and PDF metadata with pypdf and stores accepted PDFs privately. T26 owns
+  text extraction, text-layer policy, and evidence verification.
 - Prompt includes page markers like `[[PAGE 1]]` so the model can cite pages.
 - Document-level extraction failures (e.g. no text layer) are execution errors, not quality failures.
 
@@ -61,17 +62,20 @@ transient errors (timeouts, 429, 5xx), max 2, each attempt recorded. Provider ch
 (see DECISIONS.md). Keys from env only; redact in logs.
 
 ## Auth and access
-- UI: Supabase Auth JWT. Verification method (shared secret vs JWKS) depends on the Supabase project
-  config: check Supabase docs; do not guess.
+- M3 verifies Supabase user access tokens using configured HTTPS JWKS (`ES256` or `RS256`) or an
+  explicitly configured legacy shared secret (`HS256`). Each mode checks issuer, audience, expiry,
+  UUID subject, and the authenticated role. Missing configuration fails closed.
 - `get_current_user` is a single dependency; tests override it.
 - Every project-scoped query filters by owner_id. Other users' resources return 404.
 - CLI (M6): personal API tokens, stored hashed (table api_tokens).
 
 ## Security checklist
-Validate upload type by magic bytes (%PDF) and size limit (default 10 MB, configurable, assumption);
-generated storage keys; private bucket; short-lived signed download URLs; no secrets or full document
-text in logs; redact secrets; rate-limit costly endpoints (run creation); documents not exposed in
-public reports by default; document retention/deletion behavior in README.
+M3 checks media type, PDF signature, parser metadata, and streamed byte count. The configurable
+cap defaults to 10 MiB. Storage uses generated keys in a private local directory or a private
+Supabase bucket. Owner-authorized links expire after five minutes. Local links use opaque,
+authenticated capabilities bound to a specific document and owner. Logs redact credentials and
+signed URL queries. PostgreSQL serializes writes per project. Costly run creation and public report
+policy belong to later milestones.
 
 ## Observability (MVP level)
 Structured logs with run_id/case_id; persisted run/case status, errors, retries, latency, tokens,

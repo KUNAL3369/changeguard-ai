@@ -33,7 +33,19 @@ and inspected across the five layouts. Currency symbols, tax rows, footers, and 
 legible. Poppler warned about its local `ArialUnicode` and `Symbol` display fonts. The PDFs use
 Helvetica and Helvetica-Bold, and visual review and pypdf text extraction passed.
 
-The future import script will load these fixtures through the public API.
+## Import through the public API
+
+From `backend`, set `CHANGEGUARD_TOKEN` in the process environment to a valid user access token.
+Point the importer at a migrated API with configured auth and private storage.
+
+```powershell
+uv run --frozen python sample_data/import_dataset.py --api-url http://127.0.0.1:8001
+```
+
+Each run creates a new project and a dataset version pinned to the 25 initial expected outputs.
+The importer validates paths and checks uploaded hashes, tags, expected values, and dataset pins.
+On failure it reports partial progress and leaves created resources available to the owner.
+See [fixture setup and importer details](../backend/sample_data/README.md).
 
 ## Demo scenario (must be reproducible)
 Requirement from PROJECT_UPDATE.md: the regression must not depend on an LLM randomly failing.

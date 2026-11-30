@@ -1,8 +1,13 @@
 import os
 import subprocess
+from datetime import UTC, datetime
+from secrets import token_hex
+from uuid import UUID
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
@@ -171,3 +176,44 @@ def db_session(setup_test_database):
     finally:
         db.close()
         test_engine.dispose()
+
+
+@pytest.fixture
+def m3_settings(client):
+    from app.main import app
+
+    settings = get_settings().model_copy(update={
+        "supabase_auth_mode": "hs256",
+        "supabase_url": "https://auth.example.test",
+        "supabase_jwt_secret": SecretStr(token_hex(24)),
+    })
+    app.dependency_overrides[get_settings] = lambda: settings
+    yield settings
+    app.dependency_overrides.pop(get_settings, None)
+
+
+@pytest.fixture
+def m3_headers(m3_settings):
+    def signed(owner: UUID) -> dict[str, str]:
+        token = jwt.encode(
+            {
+                "iss": "https://auth.example.test/auth/v1",
+                "aud": "authenticated",
+                "sub": str(owner),
+                "role": "authenticated",
+                "exp": int(datetime.now(UTC).timestamp()) + 120,
+            },
+            m3_settings.supabase_jwt_secret.get_secret_value(),
+            algorithm="HS256",
+        )
+        return {"Authorization": f"Bearer {token}"}
+
+    return signed
+
+
+@pytest.fixture
+def local_storage(m3_settings, tmp_path):
+    m3_settings.storage_mode = "local"
+    m3_settings.storage_local_root = str(tmp_path)
+    m3_settings.secret_key = token_hex(24)
+    return tmp_path
