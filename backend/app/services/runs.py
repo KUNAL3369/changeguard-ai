@@ -13,6 +13,7 @@ from app.models.records import (
     DatasetCase,
     DatasetVersion,
     EvaluationRun,
+    FieldEvaluation,
     Project,
     WorkflowVersion,
 )
@@ -131,9 +132,50 @@ def retrieve_run(db: Session, owner: UUID, run_id: UUID) -> EvaluationRun:
     return row
 
 
+def _attach_field_evaluations(
+    db: Session, case_rows: list[CaseResult]
+) -> list[dict[str, object]]:
+    if not case_rows:
+        return []
+    case_ids = [row.id for row in case_rows]
+    eval_rows = list(
+        db.scalars(
+            select(FieldEvaluation)
+            .where(FieldEvaluation.case_result_id.in_(case_ids))
+            .order_by(FieldEvaluation.created_at, FieldEvaluation.id)
+        )
+    )
+    by_case: dict[UUID, list[FieldEvaluation]] = {cid: [] for cid in case_ids}
+    for ev in eval_rows:
+        by_case[ev.case_result_id].append(ev)
+    return [
+        {
+            "id": row.id,
+            "run_id": row.run_id,
+            "test_case_id": row.test_case_id,
+            "status": row.status,
+            "raw_output": row.raw_output,
+            "normalized_output": row.normalized_output,
+            "execution_error": row.execution_error,
+            "attempts": row.attempts,
+            "attempt_logs": row.attempt_logs,
+            "schema_errors": row.schema_errors,
+            "evidence": row.evidence,
+            "latency_ms": row.latency_ms,
+            "token_usage": row.token_usage,
+            "estimated_cost": row.estimated_cost,
+            "provider_used": row.provider_used,
+            "model_used": row.model_used,
+            "created_at": row.created_at,
+            "field_evaluations": by_case[row.id],
+        }
+        for row in case_rows
+    ]
+
+
 def list_case_results(
     db: Session, owner: UUID, run_id: UUID, limit: int, offset: int
-) -> tuple[list[CaseResult], int]:
+) -> tuple[list[dict[str, object]], int]:
     retrieve_run(db, owner, run_id)
     rows = list(
         db.scalars(
@@ -147,10 +189,12 @@ def list_case_results(
     total = db.scalar(
         select(func.count()).select_from(CaseResult).where(CaseResult.run_id == run_id)
     )
-    return rows, total
+    return _attach_field_evaluations(db, rows), total
 
 
-def retrieve_case_result(db: Session, owner: UUID, run_id: UUID, result_id: UUID) -> CaseResult:
+def retrieve_case_result(
+    db: Session, owner: UUID, run_id: UUID, result_id: UUID
+) -> dict[str, object]:
     row = db.scalar(
         select(CaseResult)
         .join(EvaluationRun, CaseResult.run_id == EvaluationRun.id)
@@ -163,4 +207,4 @@ def retrieve_case_result(db: Session, owner: UUID, run_id: UUID, result_id: UUID
     )
     if row is None:
         raise APIError(404, "not_found", "Case result not found")
-    return row
+    return _attach_field_evaluations(db, [row])[0]

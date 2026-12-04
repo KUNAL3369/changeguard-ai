@@ -46,6 +46,24 @@ class EvaluationRunResult(ResultModel):
     created_at: datetime
 
 
+class FieldEvaluationView(ResultModel):
+    id: UUID
+    field_path: str
+    expected_value: object | None
+    actual_value: object | None
+    actual_state: str
+    evaluator_type: str
+    passed: bool
+    score: DecimalText
+    severity: str | None
+    failure_reason: str | None
+    detail: str | None
+    evidence: dict[str, object] | None
+    evidence_verified: bool | None
+    evaluator_version: str
+    created_at: datetime
+
+
 class CaseResultView(ResultModel):
     model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
@@ -66,6 +84,7 @@ class CaseResultView(ResultModel):
     provider_used: str | None
     model_used: str | None
     created_at: datetime
+    field_evaluations: list[FieldEvaluationView] = []
 
 
 @router.post(

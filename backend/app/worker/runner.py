@@ -27,6 +27,7 @@ from app.services.case_runner import (
     load_case_execution_input,
     run_single_case,
 )
+from app.services.evaluation_persistence import persist_case_field_evaluations
 from app.services.workflows import validate_extraction_schema, validate_workflow_config
 
 logger = logging.getLogger(__name__)
@@ -90,7 +91,9 @@ class WorkerRunner:
         self.max_poll_seconds = max_poll_seconds
         self.clock = clock
         self.sleeper = sleeper
-        self.on_case_settled = on_case_settled
+        self.on_case_settled = (
+            on_case_settled if on_case_settled is not None else persist_case_field_evaluations
+        )
         self.stop_event = threading.Event()
 
     def request_stop(self) -> None:

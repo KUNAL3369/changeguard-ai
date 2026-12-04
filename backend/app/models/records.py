@@ -265,3 +265,35 @@ class CaseResult(Base):
     provider_used: Mapped[str | None] = mapped_column(String(64))
     model_used: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FieldEvaluation(Base):
+    __tablename__ = "field_evaluations"
+    __table_args__ = (
+        UniqueConstraint(
+            "case_result_id", "field_path", name="uq_field_evaluations_case_field"
+        ),
+        CheckConstraint(
+            "actual_state IN ('present', 'absent', 'null')",
+            name="valid_actual_state",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    case_result_id: Mapped[UUID] = mapped_column(
+        ForeignKey("case_results.id", ondelete="RESTRICT"), index=True
+    )
+    field_path: Mapped[str] = mapped_column(String(120))
+    expected_value: Mapped[object | None] = mapped_column(JSONB)
+    actual_value: Mapped[object | None] = mapped_column(JSONB)
+    actual_state: Mapped[str] = mapped_column(String(16))
+    evaluator_type: Mapped[str] = mapped_column(String(32))
+    passed: Mapped[bool] = mapped_column(Boolean)
+    score: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    severity: Mapped[str | None] = mapped_column(String(16))
+    failure_reason: Mapped[str | None] = mapped_column(String(64))
+    detail: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    evidence_verified: Mapped[bool | None] = mapped_column(Boolean)
+    evaluator_version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
