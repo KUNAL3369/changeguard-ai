@@ -379,3 +379,40 @@ class RegressionResult(Base):
     explanation: Mapped[str] = mapped_column(Text)
     details: Mapped[dict[str, object]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReleasePolicy(Base):
+    __tablename__ = "release_policies"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    rules: Mapped[dict[str, object]] = mapped_column(JSONB)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReleaseDecision(Base):
+    __tablename__ = "release_decisions"
+    __table_args__ = (
+        UniqueConstraint("comparison_id", name="uq_release_decisions_comparison_id"),
+        CheckConstraint(
+            "decision IN ('PASS', 'FAIL', 'REVIEW_REQUIRED')",
+            name="valid_release_decision",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    comparison_id: Mapped[UUID] = mapped_column(
+        ForeignKey("comparisons.id", ondelete="RESTRICT"), index=True
+    )
+    policy_id: Mapped[UUID] = mapped_column(
+        ForeignKey("release_policies.id", ondelete="RESTRICT")
+    )
+    policy_snapshot: Mapped[dict[str, object]] = mapped_column(JSONB)
+    decision: Mapped[str] = mapped_column(String(20))
+    reasons: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
