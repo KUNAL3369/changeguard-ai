@@ -98,12 +98,31 @@ repeat archive return 404. Archive preserves all records and documents.
 - `GET /evaluation-runs/{id}/results/{result_id}` → `200 OK` (`CaseResultView`).
 - `recording` in workflow `config` is permitted only when `provider == "replay"` and must resolve inside `sample_data/recordings/*.json`.
 
+### Comparisons & regressions (T31)
+
+- `POST /projects/{id}/comparisons` `{"baseline_run_id":"uuid","candidate_run_id":"uuid"}` → `201 Created` (or `200 OK` if that `(project_id, baseline_run_id, candidate_run_id)` comparison already exists).
+  Returns `ComparisonView`: `{id,project_id,baseline_run_id,candidate_run_id,dataset_version_id,status,evaluator_version,summary,created_at}`.
+  Both runs must belong to the project, share the same `dataset_version_id`, and be terminal (`COMPLETED` or `PARTIAL`; non-terminal or `FAILED` returns 422, mismatched dataset returns 422, self-comparison `baseline_run_id == candidate_run_id` returns 422, archived/foreign project returns 404).
+- `GET /comparisons/{id}` → `200 OK` (`ComparisonView`; owner-scoped; archived project readable by owner).
+- `GET /comparisons/{id}/regressions` → `200 OK` `{"items":[...],"total":N}` (paginated `limit=50` max 200, `offset=0`; optional filters `severity`, `field`, `classification`, `test_case`).
+
+### Release policies & decisions (T32)
+
+- `POST /projects/{id}/release-policies` `{"name":"default","rules":[{"type":"no_critical_regression","on_fail":"fail"},{"type":"min_pass_rate","value":"0.95","on_fail":"fail"}],"enabled":true}` → `201 Created` (`ReleasePolicyView`).
+  Rate rules (`min_pass_rate`, `max_execution_error_rate`) require a finite Decimal string `value` in `[0, 1]`; non-rate rules reject `value` with 422. Archived/foreign project returns 404.
+- `GET /projects/{id}/release-policies` → `200 OK` `{"items":[...],"total":N}` (paginated 50/200).
+- `GET /release-policies/{id}` → `200 OK` (`ReleasePolicyView`).
+- `POST /comparisons/{id}/release-decision` `{"policy_id":"uuid"}` → `201 Created` (or `200 OK` idempotently when `(comparison_id, policy_id)` already has a persisted decision; conflicting `policy_id` for an already-decided comparison returns 409).
+  Evaluates M2 `evaluate_policy` plus the M5 baseline execution-error safety gate (any baseline `EXECUTION_ERROR` downgrades `PASS` to `REVIEW_REQUIRED` while preserving `FAIL` precedence) and freezes `policy_snapshot`.
+- `GET /comparisons/{id}/release-decision` → `200 OK` (`ReleaseDecisionView`; 404 if not yet evaluated or foreign).
+
+### Comparison reports (T33)
+
+- `GET /comparisons/{id}/report?format=json|md` → `200 OK` (`application/json` when `format=json` [default], `text/markdown; charset=utf-8` when `format=md`; invalid format returns 422).
+  Rendered deterministically via M2 `render_json` / `render_markdown` from persisted `Comparison`, `RegressionResult`, `ReleaseDecision` (if present), and `EvaluationRun`/`WorkflowVersion` metadata.
+
 ## Phase 3+ (OUTLINE — finalize exact payloads at the start of each phase)
-- `POST /projects/{id}/comparisons` `{baseline_run_id, candidate_run_id}`; `GET /comparisons/{id}`;
-  `GET /comparisons/{id}/regressions` (filters: severity, field, classification, test_case)
-- Policies: `POST/GET /projects/{id}/release-policies`
-- `POST /comparisons/{id}/release-decision` `{policy_id}`; `GET /comparisons/{id}/release-decision`
-- `GET /comparisons/{id}/report?format=md|json`
+All M3–M5 API endpoints above are implemented. See M6 CLI below.
 
 ## CLI (M6) — `changeguard evaluate`
 Args (finalize in ticket): `--api-url`, `--project`, `--dataset`, `--candidate`, `--baseline` (defaults to

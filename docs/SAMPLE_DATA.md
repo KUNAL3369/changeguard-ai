@@ -62,7 +62,9 @@ Workflow version config: `{"provider":"replay","model_identifier":"replay-v1","c
   (e.g. returns "amount due" / balance-forward figure). Expect REGRESSION (critical) → policy FAIL.
 - **v3 (improvement):** fixes a v1 failure (e.g. a date format) with no new critical regression → PASS (or REVIEW_REQUIRED if a high-severity change).
 
-Note: `backend/sample_data/recordings/test_fixture.json` is a minimal T25 unit/integration test fixture (`hand_authored: true`, `injected_fault: false`). The `v1`/`v2`/`v3` comparative regression demo recordings belong to M5/T34.
+Implemented in T34 via `backend/sample_data/generate_recordings.py`, producing `backend/sample_data/recordings/v1.json`, `v2.json` (`meta.injected_fault: true` — 3 cases return an injected distractor/balance-forward `total_amount` while improving `vendor_name`), and `v3.json` (`hand_authored: true`, `injected_fault: false`), all keyed by the 25 committed PDF SHA-256 hashes. Verified end-to-end through HTTP + PostgreSQL + worker + comparison + policy + report in `backend/tests/test_t34_demo.py`.
+
+Note: `backend/sample_data/recordings/test_fixture.json` is a minimal T25 unit/integration test fixture (`hand_authored: true`, `injected_fault: false`).
 
 Honesty rules:
 - Recordings may be produced by (a) recording a real live-provider run, or (b) hand/script authoring. If any outputs are

@@ -45,10 +45,10 @@ Verification evidence is in [PROGRESS.md](PROGRESS.md). The optional live Supaba
 - [x] T30 Persist `field_evaluations` (`74a6d3b79c42`); terminal transitions `COMPLETED`/`PARTIAL`/`FAILED` (`19d2852`).
 
 ## M5 Comparison and release (~5 days)
-- T31 Comparison service on persisted runs (same-dataset check) + regression_results.
-- T32 Policy CRUD + release decision with policy snapshot.
-- T33 Report endpoint (md/json).
-- T34 Controlled-regression integration test using replay recordings: v1 vs v2 → FAIL with critical total_amount regressions; v1 vs v3 → improvement, not FAIL. Also create `sample_data/recordings/` v1/v2/v3 with honest meta.
+- [x] T31 Comparison service on persisted runs (same-dataset check) + regression_results (`85b7e4c80d53`, commit `3208ed4`).
+- [x] T32 Policy CRUD + release decision with policy snapshot + baseline execution-error safety gate (`96c8f5d91e64`, commit `b8c8f5d`).
+- [x] T33 Report endpoint (md/json) (`GET /comparisons/{id}/report?format=md|json`, commit `514296d`).
+- [x] T34 Controlled-regression integration test using replay recordings: `v1` vs `v2` → `FAIL` with critical `total_amount` regressions; `v1` vs `v3` → `PASS` improvement; `sample_data/recordings/{v1,v2,v3}.json` + `generate_recordings.py` (commit `443f7a3`).
 
 ## M6 CLI + CI (~4 days)
 - T35 API tokens (hashed) + auth for CLI.

@@ -257,3 +257,15 @@ owns baseline execution-error release policy.
 - **T28 (`44d2307`):** Added `EvaluationRun` and `CaseResult` (`63f5c2a68b31`), `backend/app/services/runs.py`, and `backend/app/api/routes/runs.py` (`POST /projects/{id}/evaluation-runs` → `202 PENDING`, `GET` run/results endpoints). Verified: 492 passed.
 - **T29 (`fe7a599`):** Added `backend/app/worker/` (`python -m app.worker`, `SELECT ... FOR UPDATE SKIP LOCKED`, `lease_token` fencing, heartbeat thread, bounded concurrency 3, O5 fail-closed stale recovery). Verified: 496 passed.
 - **T30 (`19d2852`) & Integration (`b3e08e2`):** Added `FieldEvaluation` (`74a6d3b79c42`), `backend/app/services/evaluation_persistence.py` (M2 `evaluate_case` + `$` schema row persistence), `CaseResultView.field_evaluations`, and `backend/tests/test_m4_integration.py`. Verified: 499+ passed, Ruff clean, `gitleaks` clean on all M4 files.
+
+### 2026-12-04 (M5 — T31–T34 comparisons, release policies, reports, and demo)
+
+| Ticket | Commit | Migration | Full suite passed | Summary |
+|---|---|---|---:|---|
+| T31 | `3208ed4` | `85b7e4c80d53` | 502 | Persisted `comparisons` & `regression_results`, idempotent `POST/GET` & filtered `regressions` |
+| T32 | `b8c8f5d` | `96c8f5d91e64` | 504 | `release_policies` & immutable `release_decisions` with `policy_snapshot` and baseline safety gate |
+| T33 | `514296d` | — | 505 | `GET /comparisons/{id}/report?format=json\|md` via M2 `render_json`/`render_markdown` |
+| T34 | `443f7a3` | — | 507 | Deterministic `v1`/`v2`/`v3` replay recordings (`generate_recordings.py`) & 25-invoice HTTP+PG+worker integration tests |
+
+- Verified in frozen Python 3.12.16 Docker image (`changeguard-m3-final-898fbdc546-verify:latest`) against disposable PostgreSQL 16: Alembic upgrade/downgrade/upgrade clean (`96c8f5d91e64` single head), `ruff check .` passed (`All checks passed!`), `507 passed, 2 warnings` (0 failures, 0 skips), and `gitleaks` clean on all M5 commits and `backend/app`.
+- All 25 committed sample PDFs and `ground_truth.json` remained unmodified (`02d2af12592acf36571ecf68639c8ed577ccf9fdc06761b717cb51006b6a210b`).

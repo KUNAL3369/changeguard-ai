@@ -79,6 +79,13 @@ Optional fields (e.g. tax_amount on a tax-free invoice) use null in expected out
   `attempt_logs`, `schema_errors`, `evidence`, `estimated_cost NUMERIC(18,8)`).
 - `74a6d3b79c42` adds `field_evaluations` (`UNIQUE(case_result_id, field_path)`, `actual_state`
   preserving `present`/`absent`/`null`, `detail`, `evidence`, `evidence_verified`, `evaluator_version`).
+- `85b7e4c80d53` (T31) adds `uq_evaluation_runs_project_run` on `evaluation_runs(project_id, id)` and
+  tables `comparisons` (`UNIQUE(project_id, baseline_run_id, candidate_run_id)`, `CHECK(baseline_run_id <> candidate_run_id)`,
+  composite FKs to `evaluation_runs` and `dataset_versions`, `summary` JSONB) and `regression_results`
+  (`UNIQUE(comparison_id, test_case_id, field_path)`, `classification`, `severity`, `explanation`, `details` JSONB).
+- `96c8f5d91e64` (T32) adds `release_policies` (`UNIQUE(project_id, name)`, `rules` JSONB, `enabled`) and
+  `release_decisions` (`UNIQUE(comparison_id)`, composite FKs to `comparisons` and `release_policies`,
+  immutable `policy_snapshot` JSONB, `decision`, `reasons` JSONB).
 - Historical references use restrictive deletes. The public API appends expected versions and
   dataset versions. It exposes no destructive history operation.
 - Writers lock the project row before locking case rows. Dataset creation locks selected cases in
