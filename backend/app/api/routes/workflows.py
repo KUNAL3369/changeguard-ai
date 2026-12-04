@@ -11,10 +11,12 @@ from pydantic import (
     Field,
     StrictFloat,
     StrictInt,
+    StrictStr,
     StringConstraints,
     model_validator,
 )
 
+from app.adapters.llm import ProviderConfigError, validate_recording_path
 from app.api.auth import AuthenticatedUser
 from app.api.dependencies import Database, Limit, Offset
 from app.api.schemas import DBText, Name, Page, RequestBody, ResultModel, valid_database_text
@@ -72,6 +74,7 @@ class WorkflowConfigBody(RequestBody):
         Annotated[StrictInt | StrictFloat, AfterValidator(valid_finite_number)] | None
     ) = Field(default=None, gt=0, le=600)
     max_retries: StrictInt | None = Field(default=None, ge=0, le=5)
+    recording: StrictStr | None = Field(default=None, min_length=1, max_length=255)
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self) -> Self:
@@ -91,6 +94,17 @@ class WorkflowVersionCreate(RequestBody):
     extraction_schema: SchemaObject
     config: WorkflowConfigBody
     notes: DBText | None = Field(default=None, max_length=4000)
+
+    @model_validator(mode="after")
+    def validate_provider_scoped_config(self) -> Self:
+        if "recording" in self.config.model_fields_set:
+            if self.provider != "replay":
+                raise ValueError("recording is only permitted for replay provider")
+            try:
+                validate_recording_path(self.config.recording)
+            except ProviderConfigError as exc:
+                raise ValueError(str(exc)) from None
+        return self
 
 
 class WorkflowVersionResult(ResultModel):

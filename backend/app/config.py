@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     supabase_storage_bucket: str = Field("", validation_alias="SUPABASE_STORAGE_BUCKET")
     supabase_storage_key: SecretStr | None = Field(None, validation_alias="SUPABASE_STORAGE_KEY")
 
+    # Optional LLM provider credentials (required only for live gemini execution)
+    gemini_api_key: SecretStr | None = Field(None, validation_alias="GEMINI_API_KEY")
+    gemini_base_url: str = Field(
+        "https://generativelanguage.googleapis.com/v1beta",
+        validation_alias="GEMINI_BASE_URL",
+    )
+
     @property
     def database_url_sync(self) -> str:
         """Synchronous database URL for SQLAlchemy (psycopg)."""

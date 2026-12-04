@@ -8,6 +8,7 @@ from jsonschema.exceptions import SchemaError
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.adapters.llm import ProviderConfigError, validate_recording_path
 from app.api.errors import APIError
 from app.models.records import Project, WorkflowVersion
 from app.services.projects import own_project
@@ -15,6 +16,7 @@ from app.services.projects import own_project
 ALLOWED_CONFIG_KEYS = frozenset(
     {"temperature", "max_output_tokens", "timeout_seconds", "max_retries"}
 )
+REPLAY_ONLY_CONFIG_KEYS = frozenset({"recording"})
 
 FORBIDDEN_CREDENTIAL_KEYS = frozenset(
     {
@@ -98,16 +100,29 @@ def validate_extraction_schema(schema: object) -> dict[str, object]:
     return schema
 
 
-def validate_workflow_config(config: Mapping[str, object]) -> dict[str, object]:
+def validate_workflow_config(
+    config: Mapping[str, object], *, provider: str | None = None
+) -> dict[str, object]:
     """Validate workflow execution parameters against the strict non-secret allowlist."""
     if not isinstance(config, Mapping):
         raise ValueError("Workflow config must be a JSON object")
     reject_credential_keys(config)
+    allowed_keys = (
+        ALLOWED_CONFIG_KEYS | REPLAY_ONLY_CONFIG_KEYS
+        if provider == "replay"
+        else ALLOWED_CONFIG_KEYS
+    )
     validated: dict[str, object] = {}
     for key, value in config.items():
-        if key not in ALLOWED_CONFIG_KEYS:
+        if key not in allowed_keys:
             raise ValueError("Unsupported workflow configuration parameter")
-        if key == "temperature":
+        if key == "recording":
+            try:
+                validate_recording_path(value)
+            except ProviderConfigError as exc:
+                raise ValueError(str(exc)) from None
+            validated[key] = value
+        elif key == "temperature":
             if (
                 isinstance(value, bool)
                 or not isinstance(value, int | float)
@@ -152,7 +167,7 @@ def create(
     own_project(db, owner, project_id, writing=True)
     try:
         validated_schema = validate_extraction_schema(extraction_schema)
-        validated_config = validate_workflow_config(config)
+        validated_config = validate_workflow_config(config, provider=provider)
     except ValueError as exc:
         raise APIError(422, "invalid_workflow_config", str(exc)) from None
 

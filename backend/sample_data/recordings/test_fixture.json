@@ -1,0 +1,10 @@
+{
+  "meta": {
+    "description": "Minimal deterministic replay fixture for T25 adapter tests",
+    "hand_authored": true,
+    "injected_fault": false
+  },
+  "outputs": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "{\"fields\":{\"invoice_number\":{\"value\":\"INV-1001\",\"page\":1,\"quote\":\"Invoice No: INV-1001\"},\"total_amount\":{\"value\":\"1180.10\",\"page\":1,\"quote\":\"Total 1,180.10\"}}}"
+  }
+}
