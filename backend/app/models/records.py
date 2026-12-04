@@ -176,6 +176,7 @@ class WorkflowVersion(Base):
 class EvaluationRun(Base):
     __tablename__ = "evaluation_runs"
     __table_args__ = (
+        UniqueConstraint("project_id", "id", name="uq_evaluation_runs_project_run"),
         CheckConstraint(
             "status IN ('PENDING', 'RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED', 'CANCELLED')",
             name="valid_run_status",
@@ -296,4 +297,85 @@ class FieldEvaluation(Base):
     evidence: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     evidence_verified: Mapped[bool | None] = mapped_column(Boolean)
     evaluator_version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Comparison(Base):
+    __tablename__ = "comparisons"
+    __table_args__ = (
+        CheckConstraint("baseline_run_id <> candidate_run_id", name="distinct_runs"),
+        CheckConstraint("status IN ('COMPLETED')", name="valid_comparison_status"),
+        UniqueConstraint(
+            "project_id",
+            "baseline_run_id",
+            "candidate_run_id",
+            name="uq_comparisons_project_runs",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "baseline_run_id"],
+            ["evaluation_runs.project_id", "evaluation_runs.id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "candidate_run_id"],
+            ["evaluation_runs.project_id", "evaluation_runs.id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "dataset_version_id"],
+            ["dataset_versions.project_id", "dataset_versions.id"],
+            ondelete="RESTRICT",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), index=True
+    )
+    baseline_run_id: Mapped[UUID]
+    candidate_run_id: Mapped[UUID]
+    dataset_version_id: Mapped[UUID]
+    status: Mapped[str] = mapped_column(String(20), default="COMPLETED")
+    evaluator_version: Mapped[str] = mapped_column(String(32))
+    summary: Mapped[dict[str, object]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RegressionResult(Base):
+    __tablename__ = "regression_results"
+    __table_args__ = (
+        UniqueConstraint(
+            "comparison_id",
+            "test_case_id",
+            "field_path",
+            name="uq_regression_results_comp_case_field",
+        ),
+        CheckConstraint(
+            "classification IN ('IMPROVED', 'UNCHANGED_PASS', 'UNCHANGED_FAIL', "
+            "'REGRESSION', 'EXECUTION_ERROR', 'MISSING_RESULT')",
+            name="valid_classification",
+        ),
+        Index(
+            "ix_regression_results_comp_filters",
+            "comparison_id",
+            "classification",
+            "severity",
+            "field_path",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    comparison_id: Mapped[UUID] = mapped_column(
+        ForeignKey("comparisons.id", ondelete="RESTRICT"), index=True
+    )
+    test_case_id: Mapped[UUID] = mapped_column(
+        ForeignKey("test_cases.id", ondelete="RESTRICT")
+    )
+    field_path: Mapped[str] = mapped_column(String(120))
+    baseline_passed: Mapped[bool | None] = mapped_column(Boolean)
+    candidate_passed: Mapped[bool | None] = mapped_column(Boolean)
+    classification: Mapped[str] = mapped_column(String(32))
+    severity: Mapped[str | None] = mapped_column(String(16))
+    explanation: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict[str, object]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

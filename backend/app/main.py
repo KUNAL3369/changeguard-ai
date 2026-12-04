@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.api.errors import install_error_handlers
 from app.api.routes.cases import router as cases_router
+from app.api.routes.comparisons import router as comparisons_router
 from app.api.routes.datasets import router as datasets_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.health import router as health_router
@@ -44,3 +45,4 @@ app.include_router(cases_router, prefix="/api/v1")
 app.include_router(datasets_router, prefix="/api/v1")
 app.include_router(workflows_router, prefix="/api/v1")
 app.include_router(runs_router, prefix="/api/v1")
+app.include_router(comparisons_router, prefix="/api/v1")
