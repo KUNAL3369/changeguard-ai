@@ -4,6 +4,8 @@ from functools import lru_cache
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+APP_VERSION = "0.1.0"
+
 
 def get_env_file() -> str:
     """Find .env file starting from current dir and going up."""
