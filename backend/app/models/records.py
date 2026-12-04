@@ -3,14 +3,18 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -132,3 +136,35 @@ class DatasetCase(Base):
     test_case_id: Mapped[UUID] = mapped_column(primary_key=True)
     expected_output_id: Mapped[UUID]
     project_id: Mapped[UUID]
+
+
+class WorkflowVersion(Base):
+    __tablename__ = "workflow_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "version_number", name="uq_workflow_versions_project_version"
+        ),
+        CheckConstraint("version_number > 0", name="positive_version"),
+        Index(
+            "uq_workflow_versions_project_baseline",
+            "project_id",
+            unique=True,
+            postgresql_where=text("is_baseline IS TRUE"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), index=True
+    )
+    version_number: Mapped[int]
+    name: Mapped[str] = mapped_column(String(120))
+    provider: Mapped[str] = mapped_column(String(64))
+    model_identifier: Mapped[str] = mapped_column(String(120))
+    prompt_template: Mapped[str] = mapped_column(Text)
+    prompt_hash: Mapped[str] = mapped_column(String(64))
+    extraction_schema: Mapped[dict[str, object]] = mapped_column(JSONB)
+    config: Mapped[dict[str, object]] = mapped_column(JSONB)
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_baseline: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

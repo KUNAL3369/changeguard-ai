@@ -61,6 +61,7 @@
 | 055 | Archive projects without deleting related rows or objects. Allow owner history reads, and reject archived writes with 404. | Protects history and keeps owner-only access consistent. |
 | 056 | Store private PDF objects under generated keys. Issue signed download URLs for 300 seconds, with opaque local capabilities and a private Supabase bucket. | Restricts access to owner-authorized downloads and keeps server credentials out of clients. |
 | 057 | Append expected outputs and dataset versions. Pin expected-output IDs and field specs atomically using project and case locks and composite foreign keys. | Preserves historical evaluation inputs across edits and concurrent writes. Case names and tags can change. |
+| 058 | `workflow_versions` (T24) is immutable except `is_baseline` via `POST /workflow-versions/{id}/mark-baseline`; `prompt_hash` is server-computed SHA-256 of exact UTF-8 `prompt_template` bytes; `config` enforces a strict non-secret allowlist (`temperature`, `max_output_tokens`, `timeout_seconds`, `max_retries`) and recursive credential-key rejection. | Preserves evaluation reproducibility, prevents silent baseline conflicts via `uq_workflow_versions_project_baseline` and project row locking, and keeps secrets out of workflow records. |
 
 ## OPEN — ask the developer, do not decide silently
 | # | Question | Notes |

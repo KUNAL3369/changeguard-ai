@@ -36,7 +36,7 @@ Verification evidence is in [PROGRESS.md](PROGRESS.md). The optional live Supaba
 - [x] T23 Import script loading the synthetic dataset through the API.
 
 ## M4 Workflows and execution (~6 days)
-- T24 Workflow version model + API (prompt hash, no secrets).
+- [x] T24 Workflow version model + API (prompt hash, no secrets). Migration `52e4b1957a20`; 53 new tests; 461 passed in frozen Docker suite + ruff clean.
 - T25 Provider adapter interface + `mock` + `replay` providers (reproducible demo) + extraction contract parsing; then one real provider (resolve O1 first for that part).
 - T26 PDF text extraction adapter + evidence verification. (Resolve O7.)
 - T27 Case runner: one case → raw + normalized output + error capture.

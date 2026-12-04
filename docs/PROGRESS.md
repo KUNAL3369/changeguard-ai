@@ -2,9 +2,9 @@
 
 ## Current state
 
-- M3 authenticated projects and immutable datasets passed local verification. Technical Lead review is pending.
-- Last completed ticket: T23, public API synthetic invoice import (`c75df74`).
-- M2 is the approved 325-test baseline from PR #3. The M3 gate extends that baseline.
+- M4.1 (T24) immutable workflow versions and baseline API implemented and verified. Technical Lead review pending before starting T25.
+- Last completed ticket: T24, workflow version model and API (`52e4b1957a20`).
+- M3 baseline at HEAD `1bbc0a8` had 408 passing tests (403 earlier + 5 M3 security integration tests); T24 adds 53 tests for 461 total passing.
 - Release verification uses a frozen Docker image and disposable PostgreSQL 16. Rebuild after changing source or dependencies.
 - Live Supabase auth and storage verification needs a configured test project.
 
@@ -242,3 +242,10 @@ Storage responses were mocked. Live Supabase smoke is pending test-project confi
 Starlette 0.37.2 still emits the two M2 dependency warnings for the multipart import and AnyIO
 BlockingPortal alias. O6 is resolved at a configurable 10 MiB. T26 owns extraction and O7. M5
 owns baseline execution-error release policy.
+
+### 2026-12-04 (M4.1 — T24 workflow versions and baseline API)
+- Added `WorkflowVersion` model (`backend/app/models/records.py`) and Alembic migration `52e4b1957a20` (`workflow_versions` table with `UNIQUE(project_id, version_number)`, `CHECK(version_number > 0)`, `ix_workflow_versions_project_id`, and partial unique index `uq_workflow_versions_project_baseline` on `project_id WHERE is_baseline IS TRUE`).
+- Implemented `backend/app/services/workflows.py` and `backend/app/api/routes/workflows.py` (`POST /projects/{id}/workflow-versions`, `GET /projects/{id}/workflow-versions`, `GET /workflow-versions/{id}`, `POST /workflow-versions/{id}/mark-baseline`; no generic `PATCH`/`DELETE`).
+- Server computes deterministic SHA-256 `prompt_hash` over UTF-8 `prompt_template` bytes, enforces strict non-secret `config` allowlist + recursive credential-key rejection, validates offline Draft 2020-12 `extraction_schema` without remote `$ref`/`$dynamicRef`, and serializes version allocation and baseline switching with parent project `FOR UPDATE` row locks.
+- Added 53 tests in `backend/tests/test_workflows.py` covering DB constraints, creation, hashing, auth/ownership, archived projects, baseline switching, immutability, concurrency/rollbacks, and security.
+- Verified: frozen Python 3.12 Docker image (`changeguard-m3-final-898fbdc546-verify:latest`) against disposable PostgreSQL 16 passed Alembic upgrade, `ruff check .` (`All checks passed!`), and `461 passed, 2 warnings in 32.31s` (0 failures, 0 skips). `gitleaks` found 0 leaks in T24 files.

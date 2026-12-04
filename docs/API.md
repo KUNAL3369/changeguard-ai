@@ -59,9 +59,35 @@ repeat archive return 404. Archive preserves all records and documents.
 - `GET /datasets/{id}/cases` → `[{test_case_id,name,document_id,expected_output_id,expected_json}]`.
   The case name is live metadata. Expected JSON and field specs remain pinned.
 
+### Workflow versions (T24)
+
+- `POST /projects/{id}/workflow-versions` → 201
+```json
+{
+  "name": "Invoice Extraction v1",
+  "provider": "mock",
+  "model_identifier": "deterministic-test-model",
+  "prompt_template": "Extract the requested invoice fields and return JSON.",
+  "extraction_schema": {
+    "type": "object",
+    "properties": {"fields": {"type": "object"}},
+    "required": ["fields"]
+  },
+  "config": {"temperature": 0, "max_output_tokens": 2048},
+  "notes": "Initial extraction workflow"
+}
+```
+  → `{id,project_id,version_number,name,provider,model_identifier,prompt_template,prompt_hash,extraction_schema,config,notes,is_baseline,created_at}`.
+  `version_number` auto-increments per project (starting at 1), `prompt_hash` is server-computed SHA-256 hex of UTF-8 `prompt_template` bytes, and `is_baseline` initializes to `false`.
+  `config` uses a strict non-secret allowlist (`temperature` 0–2, `max_output_tokens` 1–1000000, `timeout_seconds` (0, 600], `max_retries` 0–5); credential-bearing keys, extra fields, and explicit nulls return 422.
+  `extraction_schema` must be a valid offline Draft 2020-12 JSON Schema object without remote `$ref`/`$dynamicRef`.
+  Archived or foreign projects return 404 on creation; missing/invalid auth returns 401; DB unavailability returns 503.
+- `GET /projects/{id}/workflow-versions` → 200 `{"items":[...],"total":N}` (paginated `limit=50` max 200, `offset=0`, ordered by `version_number`; archived projects remain readable by owner; foreign returns 404).
+- `GET /workflow-versions/{id}` → 200 (same schema; missing/foreign returns 404; archived project readable by owner).
+- `POST /workflow-versions/{id}/mark-baseline` → 200 (locks parent project row, clears any previous baseline for that project, marks target `is_baseline=true` idempotently, preserves all immutable fields; archived/foreign returns 404).
+- No generic `PATCH` or `DELETE` endpoints exist for workflow versions (returns 405).
+
 ## Phase 3+ (OUTLINE — finalize exact payloads at the start of each phase)
-- `POST /projects/{id}/workflow-versions`, `GET .../workflow-versions`, `GET /workflow-versions/{id}`,
-  `POST /workflow-versions/{id}/mark-baseline`
 - `POST /projects/{id}/evaluation-runs` `{dataset_version_id, workflow_version_id}` → 202 (PENDING);
   `GET /evaluation-runs/{id}`; `GET /evaluation-runs/{id}/results`; `GET /evaluation-runs/{id}/results/{result_id}`
 - `POST /projects/{id}/comparisons` `{baseline_run_id, candidate_run_id}`; `GET /comparisons/{id}`;
@@ -80,4 +106,4 @@ Token from env var (e.g. CHANGEGUARD_TOKEN); never printed.
 ## Proposed Endpoints (PROPOSED, needs approval)
 - `POST /evaluation-runs/{id}/cancel` — Cancel run (if PENDING/RUNNING) [PROPOSED, needs approval]
 - `DELETE /documents/{id}` — Delete document (soft) [PROPOSED, needs approval]
-- `PATCH /workflow-versions/{id}` — Toggle is_baseline (or update metadata) [PROPOSED, needs approval]
+- `PATCH /workflow-versions/{id}` — Toggle is_baseline (or update metadata) [PROPOSED, not implemented in T24; T24 uses `POST /workflow-versions/{id}/mark-baseline` and enforces immutability]
