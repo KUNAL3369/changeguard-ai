@@ -87,9 +87,18 @@ repeat archive return 404. Archive preserves all records and documents.
 - `POST /workflow-versions/{id}/mark-baseline` → 200 (locks parent project row, clears any previous baseline for that project, marks target `is_baseline=true` idempotently, preserves all immutable fields; archived/foreign returns 404).
 - No generic `PATCH` or `DELETE` endpoints exist for workflow versions (returns 405).
 
+### Evaluation runs and results (T28 / T30)
+
+- `POST /projects/{id}/evaluation-runs` `{"dataset_version_id":"uuid","workflow_version_id":"uuid"}` → `202 Accepted`
+  `{id,project_id,dataset_version_id,workflow_version_id,status:"PENDING",total_cases,completed_cases:0,failed_cases:0,claimed_at,heartbeat_at,started_at,completed_at,total_latency_ms,total_tokens,estimated_cost,error_summary,evaluator_version,app_version,created_at}`.
+  Creates `PENDING` run and `PENDING` `case_results` placeholders atomically without running inference on the request thread.
+- `GET /projects/{id}/evaluation-runs` → `200 OK` `{"items":[...],"total":N}` (paginated 50/200, newest first).
+- `GET /evaluation-runs/{id}` → `200 OK` (owner-scoped; foreign/missing → 404; archived project readable by owner).
+- `GET /evaluation-runs/{id}/results` → `200 OK` `{"items":[...],"total":N}` (paginated 50/200; each `CaseResultView` includes `raw_output`, `normalized_output`, `execution_error`, `attempts`, `attempt_logs`, `schema_errors`, `evidence`, `latency_ms`, `token_usage`, `estimated_cost`, `provider_used`, `model_used`, and `field_evaluations`).
+- `GET /evaluation-runs/{id}/results/{result_id}` → `200 OK` (`CaseResultView`).
+- `recording` in workflow `config` is permitted only when `provider == "replay"` and must resolve inside `sample_data/recordings/*.json`.
+
 ## Phase 3+ (OUTLINE — finalize exact payloads at the start of each phase)
-- `POST /projects/{id}/evaluation-runs` `{dataset_version_id, workflow_version_id}` → 202 (PENDING);
-  `GET /evaluation-runs/{id}`; `GET /evaluation-runs/{id}/results`; `GET /evaluation-runs/{id}/results/{result_id}`
 - `POST /projects/{id}/comparisons` `{baseline_run_id, candidate_run_id}`; `GET /comparisons/{id}`;
   `GET /comparisons/{id}/regressions` (filters: severity, field, classification, test_case)
 - Policies: `POST/GET /projects/{id}/release-policies`

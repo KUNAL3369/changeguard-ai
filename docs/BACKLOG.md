@@ -37,12 +37,12 @@ Verification evidence is in [PROGRESS.md](PROGRESS.md). The optional live Supaba
 
 ## M4 Workflows and execution (~6 days)
 - [x] T24 Workflow version model + API (prompt hash, no secrets). Migration `52e4b1957a20`; 53 new tests; 461 passed in frozen Docker suite + ruff clean.
-- T25 Provider adapter interface + `mock` + `replay` providers (reproducible demo) + extraction contract parsing; then one real provider (resolve O1 first for that part).
-- T26 PDF text extraction adapter + evidence verification. (Resolve O7.)
-- T27 Case runner: one case → raw + normalized output + error capture.
-- T28 Run + case_results models; `POST evaluation-runs` (202).
-- T29 Worker loop (SKIP LOCKED, heartbeat, bounded concurrency, stale recovery). (Resolve O5.)
-- T30 Persist field_evaluations; status transitions COMPLETED/PARTIAL/FAILED.
+- [x] T25 Provider adapter interface + `mock` + `replay` providers + `gemini` REST adapter + extraction-contract parsing (`3dbf39d`).
+- [x] T26 PDF text extraction adapter (`PypdfTextExtractor`) + `verify_evidence` + `Storage.read_bytes` (`ef646be`).
+- [x] T27 Case runner: one case → raw + normalized output + evidence + error capture (`d143a9b`).
+- [x] T28 Run + case_results models (`63f5c2a68b31`); `POST evaluation-runs` (`202 PENDING`) (`44d2307`).
+- [x] T29 Worker loop (`python -m app.worker`, `SKIP LOCKED`, heartbeat, bounded concurrency 3, O5 fail-closed stale recovery) (`fe7a599`).
+- [x] T30 Persist `field_evaluations` (`74a6d3b79c42`); terminal transitions `COMPLETED`/`PARTIAL`/`FAILED` (`19d2852`).
 
 ## M5 Comparison and release (~5 days)
 - T31 Comparison service on persisted runs (same-dataset check) + regression_results.

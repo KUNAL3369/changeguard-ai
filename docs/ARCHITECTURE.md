@@ -38,10 +38,12 @@ PARTIAL (some cases EXECUTION_ERROR), FAILED (run-level failure), CANCELLED.
 Only COMPLETED/PARTIAL runs can be compared. Case statuses: PENDING, RUNNING, SUCCEEDED, EXECUTION_ERROR.
 
 ## Document handling
-- M3 checks upload bytes and PDF metadata with pypdf and stores accepted PDFs privately. T26 owns
-  text extraction, text-layer policy, and evidence verification.
-- Prompt includes page markers like `[[PAGE 1]]` so the model can cite pages.
-- Document-level extraction failures (e.g. no text layer) are execution errors, not quality failures.
+- M3 checks upload bytes and PDF metadata with pypdf and stores accepted PDFs privately. T26 implements
+  selectable-text extraction via `PypdfTextExtractor` (O7, no OCR) with 1-based `[[PAGE n]]` markers,
+  byte/page/character budgets, and `verify_evidence` (NFC + whitespace-collapsed substring matching
+  on the claimed page; `None` when omitted, `False` when partial/unverified).
+- Document-level extraction failures (e.g. no selectable text layer, encrypted/malformed PDF) are
+  explicit `EXECUTION_ERROR` outcomes, never quality failures.
 
 ## Extraction contract (LLM → system)
 Model must return JSON only:
@@ -55,11 +57,13 @@ Model must return JSON only:
 - Store raw model output untouched; store normalized output separately.
 
 ## Provider adapter
-Implementations: one real provider (open decision O1), `mock` (unit tests), `replay` (reproducible demo; see SAMPLE_DATA.md).
-Interface: `extract(document_text_pages, prompt_template, extraction_schema, config) -> ProviderResult`
-(raw text, parsed JSON, token usage, latency, provider/model actually used). Retries only on
-transient errors (timeouts, 429, 5xx), max 2, each attempt recorded. Provider chosen later
-(see DECISIONS.md). Keys from env only; redact in logs.
+Implementations: `gemini` (Technical Lead M4 authorization for O1, using official REST `generateContent`
+with `x-goog-api-key` from `GEMINI_API_KEY` env var), `mock` (unit/integration tests), `replay`
+(validated repository-local recordings under `sample_data/recordings/`).
+Interface: `extract(document_text_pages, prompt_template, extraction_schema, config, *, document_sha256=None) -> ProviderResult`
+(raw text untouched, parsed JSON via `parse_float=Decimal`, token usage, latency, provider/model
+used, per-attempt logs). Retries only on transient errors (timeouts, 429, 5xx), max 2 retries
+(3 attempts total), with exponential backoff. Keys from env only; redact in logs and errors.
 
 ## Auth and access
 - M3 verifies Supabase user access tokens using configured HTTPS JWKS (`ES256` or `RS256`) or an

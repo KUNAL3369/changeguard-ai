@@ -62,16 +62,20 @@
 | 056 | Store private PDF objects under generated keys. Issue signed download URLs for 300 seconds, with opaque local capabilities and a private Supabase bucket. | Restricts access to owner-authorized downloads and keeps server credentials out of clients. |
 | 057 | Append expected outputs and dataset versions. Pin expected-output IDs and field specs atomically using project and case locks and composite foreign keys. | Preserves historical evaluation inputs across edits and concurrent writes. Case names and tags can change. |
 | 058 | `workflow_versions` (T24) is immutable except `is_baseline` via `POST /workflow-versions/{id}/mark-baseline`; `prompt_hash` is server-computed SHA-256 of exact UTF-8 `prompt_template` bytes; `config` enforces a strict non-secret allowlist (`temperature`, `max_output_tokens`, `timeout_seconds`, `max_retries`) and recursive credential-key rejection. | Preserves evaluation reproducibility, prevents silent baseline conflicts via `uq_workflow_versions_project_baseline` and project row locking, and keeps secrets out of workflow records. |
+| 059 | O1 (M4 Technical Lead authorization): adopt **Gemini** (`generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` via `httpx` with `x-goog-api-key` from `GEMINI_API_KEY`) alongside `mock` and `replay` providers; permit `recording` in `config` only for `provider="replay"` under `sample_data/recordings/*.json`. | Avoids unverified dependencies, keeps mock/replay/CI keyless, and isolates replay fixtures from traversal/symlinks. |
+| 060 | O7: use `pypdf` (`PypdfTextExtractor`) for page-preserving selectable-text extraction with byte/page/char budgets and no OCR; scanned/image-only PDFs fail explicitly with `no_text_layer`. | Reuses existing audited dependency; avoids OCR complexity and hallucinated text. |
+| 061 | O5: fail-closed stale-run recovery (`recover_stale_runs`) transitions `RUNNING` runs with expired `heartbeat_at` to `FAILED` while clearing `lease_token` and preserving completed `case_results`; workers fence all writes on `(id, status='RUNNING', lease_token)`. | Prevents double-charging and stale-worker overwrites; reruns create a new `EvaluationRun`. |
+| 062 | Terminal status rule: `COMPLETED` when all pinned cases settle as `SUCCEEDED` (field/schema quality failures allowed); `PARTIAL` when all cases settle and one or more (including all) are case-level `EXECUTION_ERROR`; `FAILED` reserved for run-level fatal errors or stale lease expiration. | Separates case-level execution failures from run-level infrastructure failures while never masking missing results. |
 
 ## OPEN — ask the developer, do not decide silently
 | # | Question | Notes |
 |---|---|---|
-| O1 | LLM provider and model (for the real provider adapter) | Choose after M1; needed only at T25. The demo itself uses `replay`. Candidates: OpenAI, Claude, Gemini, Groq |
+| O1 | LLM provider and model (for the real provider adapter) | **Resolved for M4 (ADR-059):** Gemini via Technical Lead authorization (`mock`/`replay` in CI; live Gemini smoke manual/optional). |
 | O2 | Hosting platform for API/worker/frontend | Decide before M8 |
 | O3 | Deployment verification for the configured Supabase JWT mode | ADR-053 settled application support. Confirm the real project signing mode and run live auth and storage smoke before deployment. |
-| O5 | Stale-run recovery rule (re-queue vs fail) | Decide in worker ticket (T29) |
+| O5 | Stale-run recovery rule (re-queue vs fail) | **Closed (ADR-061):** Fail-closed (`RUNNING` → `FAILED` on expired heartbeat lease). |
 | O6 | Max upload size | **Closed.** Default 10 MiB, configurable per ADR-054. |
-| O7 | PDF text library (pdfplumber vs pypdf; PyMuPDF license) | Decide in T26 |
+| O7 | PDF text library (pdfplumber vs pypdf; PyMuPDF license) | **Closed (ADR-060):** `pypdf` (`PypdfTextExtractor`, no OCR). |
 | O8 | Evaluator normalization rules | **Closed.** Normalized string in ADR-037–040, numeric in ADR-041–045, and dates in ADR-046. |
 
 ## Follow-up ownership

@@ -62,6 +62,8 @@ Workflow version config: `{"provider":"replay","model_identifier":"replay-v1","c
   (e.g. returns "amount due" / balance-forward figure). Expect REGRESSION (critical) → policy FAIL.
 - **v3 (improvement):** fixes a v1 failure (e.g. a date format) with no new critical regression → PASS (or REVIEW_REQUIRED if a high-severity change).
 
+Note: `backend/sample_data/recordings/test_fixture.json` is a minimal T25 unit/integration test fixture (`hand_authored: true`, `injected_fault: false`). The `v1`/`v2`/`v3` comparative regression demo recordings belong to M5/T34.
+
 Honesty rules:
 - Recordings may be produced by (a) recording a real live-provider run, or (b) hand/script authoring. If any outputs are
   edited or injected to create the regression, set `meta.injected_fault=true` with a description, and say so in the README.
