@@ -1,15 +1,16 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
+from fastapi.responses import JSONResponse
 
 from app.api.auth import AuthenticatedUser
 from app.api.dependencies import Database, Limit, Offset
 from app.api.schemas import Page, RequestBody, ResultModel, valid_database_text
 from app.core.regression import Classification
 from app.core.types import Severity
-from app.services import comparisons
+from app.services import comparisons, reports
 
 router = APIRouter(tags=["comparisons"])
 
@@ -95,3 +96,20 @@ def list_comparison_regressions(
         test_case=test_case,
     )
     return {"items": items, "total": total}
+
+
+@router.get("/comparisons/{comparison_id}/report")
+def get_comparison_report(
+    comparison_id: UUID,
+    user: AuthenticatedUser,
+    db: Database,
+    format: Literal["md", "json"] = "json",
+):
+    rendered = reports.render_comparison_report(
+        db, user.id, comparison_id, report_format=format
+    )
+    if format == "md":
+        assert isinstance(rendered, str)
+        return Response(content=rendered, media_type="text/markdown; charset=utf-8")
+    assert isinstance(rendered, dict)
+    return JSONResponse(content=rendered, media_type="application/json")
