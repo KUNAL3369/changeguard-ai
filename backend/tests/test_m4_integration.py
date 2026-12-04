@@ -5,12 +5,13 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from sqlalchemy import create_engine, update
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 
 from app.adapters.llm import MockLLMProvider, ReplayLLMProvider
 from app.adapters.storage import LocalStorage
 from app.models.records import EvaluationRun
 from app.worker.runner import WorkerRunner
+from tests.test_datasets import create_set
 from tests.test_documents import upload
 from tests.test_projects import create as create_project
 from tests.test_workflows import SAMPLE_SCHEMA, create_workflow
