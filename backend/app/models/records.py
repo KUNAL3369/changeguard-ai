@@ -1,16 +1,22 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -132,3 +138,162 @@ class DatasetCase(Base):
     test_case_id: Mapped[UUID] = mapped_column(primary_key=True)
     expected_output_id: Mapped[UUID]
     project_id: Mapped[UUID]
+
+
+class WorkflowVersion(Base):
+    __tablename__ = "workflow_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id", "version_number", name="uq_workflow_versions_project_version"
+        ),
+        UniqueConstraint("project_id", "id", name="uq_workflow_versions_project_workflow"),
+        CheckConstraint("version_number > 0", name="positive_version"),
+        Index(
+            "uq_workflow_versions_project_baseline",
+            "project_id",
+            unique=True,
+            postgresql_where=text("is_baseline IS TRUE"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), index=True
+    )
+    version_number: Mapped[int]
+    name: Mapped[str] = mapped_column(String(120))
+    provider: Mapped[str] = mapped_column(String(64))
+    model_identifier: Mapped[str] = mapped_column(String(120))
+    prompt_template: Mapped[str] = mapped_column(Text)
+    prompt_hash: Mapped[str] = mapped_column(String(64))
+    extraction_schema: Mapped[dict[str, object]] = mapped_column(JSONB)
+    config: Mapped[dict[str, object]] = mapped_column(JSONB)
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_baseline: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EvaluationRun(Base):
+    __tablename__ = "evaluation_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('PENDING', 'RUNNING', 'COMPLETED', 'PARTIAL', 'FAILED', 'CANCELLED')",
+            name="valid_run_status",
+        ),
+        CheckConstraint("total_cases >= 0", name="nonnegative_total_cases"),
+        CheckConstraint("completed_cases >= 0", name="nonnegative_completed_cases"),
+        CheckConstraint("failed_cases >= 0", name="nonnegative_failed_cases"),
+        CheckConstraint(
+            "total_latency_ms IS NULL OR total_latency_ms >= 0",
+            name="nonnegative_total_latency",
+        ),
+        CheckConstraint(
+            "total_tokens IS NULL OR total_tokens >= 0",
+            name="nonnegative_total_tokens",
+        ),
+        Index("ix_evaluation_runs_status_created", "status", "created_at"),
+        Index("ix_evaluation_runs_status_heartbeat", "status", "heartbeat_at"),
+        ForeignKeyConstraint(
+            ["project_id", "dataset_version_id"],
+            ["dataset_versions.project_id", "dataset_versions.id"],
+            ondelete="RESTRICT",
+        ),
+        ForeignKeyConstraint(
+            ["project_id", "workflow_version_id"],
+            ["workflow_versions.project_id", "workflow_versions.id"],
+            ondelete="RESTRICT",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="RESTRICT"), index=True
+    )
+    dataset_version_id: Mapped[UUID]
+    workflow_version_id: Mapped[UUID]
+    status: Mapped[str] = mapped_column(String(20), default="PENDING")
+    total_cases: Mapped[int]
+    completed_cases: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    failed_cases: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_token: Mapped[UUID | None]
+    total_latency_ms: Mapped[int | None]
+    total_tokens: Mapped[int | None]
+    estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    error_summary: Mapped[str | None] = mapped_column(Text)
+    evaluator_version: Mapped[str] = mapped_column(String(32))
+    app_version: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CaseResult(Base):
+    __tablename__ = "case_results"
+    __table_args__ = (
+        UniqueConstraint("run_id", "test_case_id", name="uq_case_results_run_case"),
+        CheckConstraint(
+            "status IN ('PENDING', 'RUNNING', 'SUCCEEDED', 'EXECUTION_ERROR')",
+            name="valid_case_status",
+        ),
+        CheckConstraint("attempts >= 0", name="nonnegative_attempts"),
+        CheckConstraint(
+            "latency_ms IS NULL OR latency_ms >= 0",
+            name="nonnegative_case_latency",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    run_id: Mapped[UUID] = mapped_column(
+        ForeignKey("evaluation_runs.id", ondelete="RESTRICT"), index=True
+    )
+    test_case_id: Mapped[UUID] = mapped_column(
+        ForeignKey("test_cases.id", ondelete="RESTRICT")
+    )
+    status: Mapped[str] = mapped_column(String(20), default="PENDING")
+    raw_output: Mapped[object | None] = mapped_column(JSONB)
+    normalized_output: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    execution_error: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+    attempt_logs: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
+    schema_errors: Mapped[list[str] | None] = mapped_column(JSONB)
+    evidence: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    latency_ms: Mapped[int | None]
+    token_usage: Mapped[dict[str, int] | None] = mapped_column(JSONB)
+    estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    provider_used: Mapped[str | None] = mapped_column(String(64))
+    model_used: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FieldEvaluation(Base):
+    __tablename__ = "field_evaluations"
+    __table_args__ = (
+        UniqueConstraint(
+            "case_result_id", "field_path", name="uq_field_evaluations_case_field"
+        ),
+        CheckConstraint(
+            "actual_state IN ('present', 'absent', 'null')",
+            name="valid_actual_state",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    case_result_id: Mapped[UUID] = mapped_column(
+        ForeignKey("case_results.id", ondelete="RESTRICT"), index=True
+    )
+    field_path: Mapped[str] = mapped_column(String(120))
+    expected_value: Mapped[object | None] = mapped_column(JSONB)
+    actual_value: Mapped[object | None] = mapped_column(JSONB)
+    actual_state: Mapped[str] = mapped_column(String(16))
+    evaluator_type: Mapped[str] = mapped_column(String(32))
+    passed: Mapped[bool] = mapped_column(Boolean)
+    score: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    severity: Mapped[str | None] = mapped_column(String(16))
+    failure_reason: Mapped[str | None] = mapped_column(String(64))
+    detail: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    evidence_verified: Mapped[bool | None] = mapped_column(Boolean)
+    evaluator_version: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

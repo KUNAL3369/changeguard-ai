@@ -4,6 +4,8 @@ from functools import lru_cache
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+APP_VERSION = "0.1.0"
+
 
 def get_env_file() -> str:
     """Find .env file starting from current dir and going up."""
@@ -48,6 +50,13 @@ class Settings(BaseSettings):
     storage_local_root: str = Field("", validation_alias="STORAGE_LOCAL_ROOT")
     supabase_storage_bucket: str = Field("", validation_alias="SUPABASE_STORAGE_BUCKET")
     supabase_storage_key: SecretStr | None = Field(None, validation_alias="SUPABASE_STORAGE_KEY")
+
+    # Optional LLM provider credentials (required only for live gemini execution)
+    gemini_api_key: SecretStr | None = Field(None, validation_alias="GEMINI_API_KEY")
+    gemini_base_url: str = Field(
+        "https://generativelanguage.googleapis.com/v1beta",
+        validation_alias="GEMINI_BASE_URL",
+    )
 
     @property
     def database_url_sync(self) -> str:

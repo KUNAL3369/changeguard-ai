@@ -2,11 +2,11 @@
 
 ## Current state
 
-- M3 authenticated projects and immutable datasets passed local verification. Technical Lead review is pending.
-- Last completed ticket: T23, public API synthetic invoice import (`c75df74`).
-- M2 is the approved 325-test baseline from PR #3. The M3 gate extends that baseline.
+- M4 workflow execution (T24–T30) implemented and verified. Technical Lead review pending before starting M5.
+- Last completed ticket: T30 + M4 integration suite (`19d2852`, `b3e08e2`).
+- Migration head: `74a6d3b79c42`.
 - Release verification uses a frozen Docker image and disposable PostgreSQL 16. Rebuild after changing source or dependencies.
-- Live Supabase auth and storage verification needs a configured test project.
+- Live Supabase auth/storage and live Gemini API smoke remain unexecuted (no live credentials configured in CI/local).
 
 ## Verified facts (only things actually run and seen on 2026-11-24)
 - `docker info` → Docker Desktop Server 29.7.2 active and healthy
@@ -242,3 +242,18 @@ Storage responses were mocked. Live Supabase smoke is pending test-project confi
 Starlette 0.37.2 still emits the two M2 dependency warnings for the multipart import and AnyIO
 BlockingPortal alias. O6 is resolved at a configurable 10 MiB. T26 owns extraction and O7. M5
 owns baseline execution-error release policy.
+
+### 2026-12-04 (M4.1 — T24 workflow versions and baseline API)
+- Added `WorkflowVersion` model (`backend/app/models/records.py`) and Alembic migration `52e4b1957a20` (`workflow_versions` table with `UNIQUE(project_id, version_number)`, `CHECK(version_number > 0)`, `ix_workflow_versions_project_id`, and partial unique index `uq_workflow_versions_project_baseline` on `project_id WHERE is_baseline IS TRUE`).
+- Implemented `backend/app/services/workflows.py` and `backend/app/api/routes/workflows.py` (`POST /projects/{id}/workflow-versions`, `GET /projects/{id}/workflow-versions`, `GET /workflow-versions/{id}`, `POST /workflow-versions/{id}/mark-baseline`; no generic `PATCH`/`DELETE`).
+- Server computes deterministic SHA-256 `prompt_hash` over UTF-8 `prompt_template` bytes, enforces strict non-secret `config` allowlist + recursive credential-key rejection, validates offline Draft 2020-12 `extraction_schema` without remote `$ref`/`$dynamicRef`, and serializes version allocation and baseline switching with parent project `FOR UPDATE` row locks.
+- Added 53 tests in `backend/tests/test_workflows.py` covering DB constraints, creation, hashing, auth/ownership, archived projects, baseline switching, immutability, concurrency/rollbacks, and security.
+- Verified: frozen Python 3.12 Docker image (`changeguard-m3-final-898fbdc546-verify:latest`) against disposable PostgreSQL 16 passed Alembic upgrade, `ruff check .` (`All checks passed!`), and `461 passed, 2 warnings in 32.31s` (0 failures, 0 skips). `gitleaks` found 0 leaks in T24 files.
+
+### 2026-12-04 (M4.2 — T25–T30 workflow execution, worker, and field evaluations)
+- **T25 (`3dbf39d`):** Added `backend/app/adapters/llm.py` (`MockLLMProvider`, `ReplayLLMProvider`, `GeminiLLMProvider` via `httpx`, `parse_extraction_output` with `parse_float=Decimal`, duplicate-key/non-finite rejection, max 2 transient retries), `GEMINI_API_KEY` settings/redaction, and provider-scoped `recording` validation under `sample_data/recordings/*.json`. Verified: 479 passed.
+- **T26 (`ef646be`):** Added `Storage.read_bytes`, `backend/app/adapters/pdf.py` (`PypdfTextExtractor`, no OCR, byte/page/char budgets), and `backend/app/adapters/evidence.py` (`verify_evidence`). Verified against all 25 committed PDFs (30 pages). Verified: 486 passed.
+- **T27 (`d143a9b`):** Added `backend/app/services/case_runner.py` (`load_case_execution_input` enforcing pinned `expected_output_id` and project boundaries, `run_single_case`, `estimate_cost`). Verified: 489 passed.
+- **T28 (`44d2307`):** Added `EvaluationRun` and `CaseResult` (`63f5c2a68b31`), `backend/app/services/runs.py`, and `backend/app/api/routes/runs.py` (`POST /projects/{id}/evaluation-runs` → `202 PENDING`, `GET` run/results endpoints). Verified: 492 passed.
+- **T29 (`fe7a599`):** Added `backend/app/worker/` (`python -m app.worker`, `SELECT ... FOR UPDATE SKIP LOCKED`, `lease_token` fencing, heartbeat thread, bounded concurrency 3, O5 fail-closed stale recovery). Verified: 496 passed.
+- **T30 (`19d2852`) & Integration (`b3e08e2`):** Added `FieldEvaluation` (`74a6d3b79c42`), `backend/app/services/evaluation_persistence.py` (M2 `evaluate_case` + `$` schema row persistence), `CaseResultView.field_evaluations`, and `backend/tests/test_m4_integration.py`. Verified: 499+ passed, Ruff clean, `gitleaks` clean on all M4 files.

@@ -14,6 +14,7 @@ SENSITIVE_PATTERNS: list[Pattern[str]] = [
     # Secret key patterns
     re.compile(r"(secret[\"']?\s*[:=]\s*[\"']?)[^\"'\s]+", re.IGNORECASE),
     re.compile(r"(api[_-]?key[\"']?\s*[:=]\s*[\"']?)[^\"'\s]+", re.IGNORECASE),
+    re.compile(r"(x-goog-api-key[\"']?\s*[:=]\s*[\"']?)[^\"'\s]+", re.IGNORECASE),
     # Signed download links can be logged as URL arguments.
     re.compile(r"(/api/v1/documents/[0-9a-f-]+/content\?)[^\s]+", re.IGNORECASE),
     re.compile(r"(/storage/v1/object/sign/[^?\s]+\?)[^\s]+", re.IGNORECASE),
@@ -96,6 +97,7 @@ def setup_logging(log_level: str = "INFO") -> None:
             settings.supabase_storage_key.get_secret_value()
             if settings.supabase_storage_key
             else "",
+            settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else "",
         ]
     )
 

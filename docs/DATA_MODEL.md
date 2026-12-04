@@ -67,10 +67,18 @@ Optional fields (e.g. tax_amount on a tax-free invoice) use null in expected out
 ]}
 ```
 
-## M3 migrations and historical integrity
+## M3–M4 migrations and historical integrity
 
 - `22c2abd61d28` is the M2 baseline. `31d3a0846f10` adds projects, documents, cases, and expected
-  outputs. `41d3a0846f10` adds dataset versions and case pins.
+  outputs. `41d3a0846f10` adds dataset versions and case pins. `52e4b1957a20` adds `workflow_versions`
+  with `UNIQUE(project_id, version_number)`, `CHECK(version_number > 0)`, `ix_workflow_versions_project_id`,
+  and partial unique index `uq_workflow_versions_project_baseline` (`WHERE is_baseline IS TRUE`).
+- `63f5c2a68b31` adds `evaluation_runs` (with `lease_token`, `ix_evaluation_runs_status_created`,
+  `ix_evaluation_runs_status_heartbeat`, composite FKs to `dataset_versions` and `workflow_versions`,
+  nonnegative counters, and `valid_run_status`) and `case_results` (`UNIQUE(run_id, test_case_id)`,
+  `attempt_logs`, `schema_errors`, `evidence`, `estimated_cost NUMERIC(18,8)`).
+- `74a6d3b79c42` adds `field_evaluations` (`UNIQUE(case_result_id, field_path)`, `actual_state`
+  preserving `present`/`absent`/`null`, `detail`, `evidence`, `evidence_verified`, `evaluator_version`).
 - Historical references use restrictive deletes. The public API appends expected versions and
   dataset versions. It exposes no destructive history operation.
 - Writers lock the project row before locking case rows. Dataset creation locks selected cases in

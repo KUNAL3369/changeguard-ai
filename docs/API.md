@@ -59,11 +59,46 @@ repeat archive return 404. Archive preserves all records and documents.
 - `GET /datasets/{id}/cases` → `[{test_case_id,name,document_id,expected_output_id,expected_json}]`.
   The case name is live metadata. Expected JSON and field specs remain pinned.
 
+### Workflow versions (T24)
+
+- `POST /projects/{id}/workflow-versions` → 201
+```json
+{
+  "name": "Invoice Extraction v1",
+  "provider": "mock",
+  "model_identifier": "deterministic-test-model",
+  "prompt_template": "Extract the requested invoice fields and return JSON.",
+  "extraction_schema": {
+    "type": "object",
+    "properties": {"fields": {"type": "object"}},
+    "required": ["fields"]
+  },
+  "config": {"temperature": 0, "max_output_tokens": 2048},
+  "notes": "Initial extraction workflow"
+}
+```
+  → `{id,project_id,version_number,name,provider,model_identifier,prompt_template,prompt_hash,extraction_schema,config,notes,is_baseline,created_at}`.
+  `version_number` auto-increments per project (starting at 1), `prompt_hash` is server-computed SHA-256 hex of UTF-8 `prompt_template` bytes, and `is_baseline` initializes to `false`.
+  `config` uses a strict non-secret allowlist (`temperature` 0–2, `max_output_tokens` 1–1000000, `timeout_seconds` (0, 600], `max_retries` 0–5); credential-bearing keys, extra fields, and explicit nulls return 422.
+  `extraction_schema` must be a valid offline Draft 2020-12 JSON Schema object without remote `$ref`/`$dynamicRef`.
+  Archived or foreign projects return 404 on creation; missing/invalid auth returns 401; DB unavailability returns 503.
+- `GET /projects/{id}/workflow-versions` → 200 `{"items":[...],"total":N}` (paginated `limit=50` max 200, `offset=0`, ordered by `version_number`; archived projects remain readable by owner; foreign returns 404).
+- `GET /workflow-versions/{id}` → 200 (same schema; missing/foreign returns 404; archived project readable by owner).
+- `POST /workflow-versions/{id}/mark-baseline` → 200 (locks parent project row, clears any previous baseline for that project, marks target `is_baseline=true` idempotently, preserves all immutable fields; archived/foreign returns 404).
+- No generic `PATCH` or `DELETE` endpoints exist for workflow versions (returns 405).
+
+### Evaluation runs and results (T28 / T30)
+
+- `POST /projects/{id}/evaluation-runs` `{"dataset_version_id":"uuid","workflow_version_id":"uuid"}` → `202 Accepted`
+  `{id,project_id,dataset_version_id,workflow_version_id,status:"PENDING",total_cases,completed_cases:0,failed_cases:0,claimed_at,heartbeat_at,started_at,completed_at,total_latency_ms,total_tokens,estimated_cost,error_summary,evaluator_version,app_version,created_at}`.
+  Creates `PENDING` run and `PENDING` `case_results` placeholders atomically without running inference on the request thread.
+- `GET /projects/{id}/evaluation-runs` → `200 OK` `{"items":[...],"total":N}` (paginated 50/200, newest first).
+- `GET /evaluation-runs/{id}` → `200 OK` (owner-scoped; foreign/missing → 404; archived project readable by owner).
+- `GET /evaluation-runs/{id}/results` → `200 OK` `{"items":[...],"total":N}` (paginated 50/200; each `CaseResultView` includes `raw_output`, `normalized_output`, `execution_error`, `attempts`, `attempt_logs`, `schema_errors`, `evidence`, `latency_ms`, `token_usage`, `estimated_cost`, `provider_used`, `model_used`, and `field_evaluations`).
+- `GET /evaluation-runs/{id}/results/{result_id}` → `200 OK` (`CaseResultView`).
+- `recording` in workflow `config` is permitted only when `provider == "replay"` and must resolve inside `sample_data/recordings/*.json`.
+
 ## Phase 3+ (OUTLINE — finalize exact payloads at the start of each phase)
-- `POST /projects/{id}/workflow-versions`, `GET .../workflow-versions`, `GET /workflow-versions/{id}`,
-  `POST /workflow-versions/{id}/mark-baseline`
-- `POST /projects/{id}/evaluation-runs` `{dataset_version_id, workflow_version_id}` → 202 (PENDING);
-  `GET /evaluation-runs/{id}`; `GET /evaluation-runs/{id}/results`; `GET /evaluation-runs/{id}/results/{result_id}`
 - `POST /projects/{id}/comparisons` `{baseline_run_id, candidate_run_id}`; `GET /comparisons/{id}`;
   `GET /comparisons/{id}/regressions` (filters: severity, field, classification, test_case)
 - Policies: `POST/GET /projects/{id}/release-policies`
@@ -80,4 +115,4 @@ Token from env var (e.g. CHANGEGUARD_TOKEN); never printed.
 ## Proposed Endpoints (PROPOSED, needs approval)
 - `POST /evaluation-runs/{id}/cancel` — Cancel run (if PENDING/RUNNING) [PROPOSED, needs approval]
 - `DELETE /documents/{id}` — Delete document (soft) [PROPOSED, needs approval]
-- `PATCH /workflow-versions/{id}` — Toggle is_baseline (or update metadata) [PROPOSED, needs approval]
+- `PATCH /workflow-versions/{id}` — Toggle is_baseline (or update metadata) [PROPOSED, not implemented in T24; T24 uses `POST /workflow-versions/{id}/mark-baseline` and enforces immutability]

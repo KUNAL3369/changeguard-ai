@@ -23,6 +23,7 @@ class StorageError(Exception):
 
 class Storage(Protocol):
     def put(self, key: str, source: BinaryIO, size: int) -> None: ...
+    def read_bytes(self, key: str, *, max_bytes: int = 10 * 1024 * 1024) -> bytes: ...
     def delete(self, key: str) -> None: ...
     def sign(self, key: str, document: UUID, owner: UUID) -> str: ...
 
@@ -62,6 +63,19 @@ class LocalStorage:
         except OSError as exc:
             target.unlink(missing_ok=True)
             raise StorageError("Unable to write private object") from exc
+
+    def read_bytes(self, key: str, *, max_bytes: int = 10 * 1024 * 1024) -> bytes:
+        target = self.path(key)
+        if not target.is_file():
+            raise StorageError("Private object unavailable")
+        try:
+            with target.open("rb") as handle:
+                data = handle.read(max_bytes + 1)
+        except OSError as exc:
+            raise StorageError("Unable to read private object") from exc
+        if len(data) > max_bytes:
+            raise StorageError("Private object exceeds size limit")
+        return data
 
     def delete(self, key: str) -> None:
         try:
@@ -138,6 +152,14 @@ class SupabaseStorage:
             },
             content=iter(lambda: source.read(65536), b""),
         )
+
+    def read_bytes(self, key: str, *, max_bytes: int = 10 * 1024 * 1024) -> bytes:
+        self.check_private()
+        response = self.request("GET", f"/object/{self.bucket}/{safe_key(key)}")
+        data = response.content
+        if len(data) > max_bytes:
+            raise StorageError("Private object exceeds size limit")
+        return data
 
     def delete(self, key: str) -> None:
         self.request("DELETE", f"/object/{self.bucket}", json={"prefixes": [safe_key(key)]})
