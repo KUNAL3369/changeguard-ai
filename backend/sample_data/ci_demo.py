@@ -111,8 +111,10 @@ def run_demo(*, mode: str, port: int, cli_cmd: list[str]) -> int:
     proc_env["SUPABASE_URL"] = "https://test.supabase.co"
     proc_env["SUPABASE_JWT_SECRET"] = jwt_secret
     proc_env["SUPABASE_JWT_AUDIENCE"] = "authenticated"
-    proc_env["STORAGE_BACKEND"] = "local"
-    proc_env.setdefault("LOCAL_STORAGE_DIR", str(BACKEND_DIR / ".ci_demo_storage"))
+    proc_env["STORAGE_MODE"] = "local"
+    proc_env.setdefault("STORAGE_LOCAL_ROOT", str(BACKEND_DIR / ".ci_demo_storage"))
+    if len(proc_env.get("SECRET_KEY", "")) < 32:
+        proc_env["SECRET_KEY"] = secrets.token_hex(32)
 
     api_proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
