@@ -21,7 +21,7 @@ from uuid import uuid4
 import httpx
 import jwt
 
-from sample_data.import_dataset import FIELD_SPECS, import_dataset
+from sample_data.import_dataset import FIELD_SPECS, import_fixtures, read_fixtures
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BACKEND_DIR.parent
@@ -150,9 +150,11 @@ def run_demo(*, mode: str, port: int, cli_cmd: list[str]) -> int:
             print(f"::add-mask::{pat}", flush=True)
 
         pat_headers = {"Authorization": f"Bearer {pat}"}
-        summary = import_dataset(api_url, pat, timeout_seconds=30.0)
-        project_id = summary.project_id
-        dataset_id = summary.dataset_version_id
+        fixtures = read_fixtures(BACKEND_DIR / "sample_data")
+        with httpx.Client(base_url=api_url, timeout=30.0) as client:
+            summary = import_fixtures(client, fixtures, pat)
+        project_id = str(summary["project_id"])
+        dataset_id = str(summary["dataset_id"])
 
         # Register v1 (baseline), v2 (injected critical regression), v3 (fix)
         def _reg_wf(name: str, model: str, rec: str, mark_baseline: bool = False) -> str:
