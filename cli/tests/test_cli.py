@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from uuid import uuid4
 
@@ -125,7 +126,8 @@ def test_cli_help_and_missing_token(monkeypatch) -> None:
     assert runner.invoke(app, ["--help"]).exit_code == 0
     eval_help = runner.invoke(app, ["evaluate", "--help"])
     assert eval_help.exit_code == 0
-    assert "--api-url" in eval_help.stdout
+    plain_help = re.sub(r"\x1b\[[0-9;]*m", "", eval_help.stdout)
+    assert "--api-url" in plain_help
 
     monkeypatch.delenv("CHANGEGUARD_TOKEN", raising=False)
     res = runner.invoke(
