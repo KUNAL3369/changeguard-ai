@@ -69,9 +69,9 @@ used, per-attempt logs). Retries only on transient errors (timeouts, 429, 5xx), 
 - M3 verifies Supabase user access tokens using configured HTTPS JWKS (`ES256` or `RS256`) or an
   explicitly configured legacy shared secret (`HS256`). Each mode checks issuer, audience, expiry,
   UUID subject, and the authenticated role. Missing configuration fails closed.
-- `get_current_user` is a single dependency; tests override it.
+- `get_current_user` is a single dependency; tests override it. It dispatches `cg_pat_...` bearer tokens exclusively to hashed `api_tokens` lookup (no JWT fallback) and all other bearer tokens exclusively to Supabase JWT verification (no PAT fallback).
 - Every project-scoped query filters by owner_id. Other users' resources return 404.
-- CLI (M6): personal API tokens, stored hashed (table api_tokens).
+- CLI (M6): personal API tokens, stored hashed (table `api_tokens`). Creating, listing, and revoking tokens requires a verified Supabase JWT (`403 jwt_required` for PAT callers).
 
 ## Security checklist
 M3 checks media type, PDF signature, parser metadata, and streamed byte count. The configurable

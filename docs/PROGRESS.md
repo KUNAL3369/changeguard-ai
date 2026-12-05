@@ -269,3 +269,13 @@ owns baseline execution-error release policy.
 
 - Verified in frozen Python 3.12.16 Docker image (`changeguard-m3-final-898fbdc546-verify:latest`) against disposable PostgreSQL 16: Alembic upgrade/downgrade/upgrade clean (`96c8f5d91e64` single head), `ruff check .` passed (`All checks passed!`), `507 passed, 2 warnings` (0 failures, 0 skips), and `gitleaks` clean on all M5 commits and `backend/app`.
 - All 25 committed sample PDFs and `ground_truth.json` remained unmodified (`02d2af12592acf36571ecf68639c8ed577ccf9fdc06761b717cb51006b6a210b`).
+
+### 2026-12-05 (M6 — T35–T37 personal API tokens, CLI, and CI regression gate)
+
+| Ticket | Commit | Migration | Suite passed | Summary |
+|---|---|---|---:|---|
+| T35 | `c0521fa` | `a7b8c9d0e1f2` | 510 (backend) | Hashed `cg_pat_` `api_tokens`, JWT-only token CRUD, PAT auth coexistence, log redaction |
+| T36 | `9f6f6a9` | — | 5 (CLI) | `cli/` Typer `changeguard evaluate` package, `uv.lock`, HTTP-only client, exit codes 0/1/2/3 |
+| T37 | `cb47adc` | — | 512 (backend) + 5 (CLI) | `.github/workflows/changeguard-example.yml`, `ci.yml` CLI job, `ci_demo.py` deterministic harness |
+
+- Local deterministic replay (`v1 -> v2` exit 1 FAIL, `v1 -> v3` exit 0 PASS) verified against disposable PostgreSQL 16; hosted failing GitHub Actions run remains pending publication.

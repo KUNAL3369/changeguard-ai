@@ -51,9 +51,9 @@ Verification evidence is in [PROGRESS.md](PROGRESS.md). The optional live Supaba
 - [x] T34 Controlled-regression integration test using replay recordings: `v1` vs `v2` → `FAIL` with critical `total_amount` regressions; `v1` vs `v3` → `PASS` improvement; `sample_data/recordings/{v1,v2,v3}.json` + `generate_recordings.py` (commit `443f7a3`).
 
 ## M6 CLI + CI (~4 days)
-- T35 API tokens (hashed) + auth for CLI.
-- T36 `changeguard evaluate` with polling, readable summary, exit codes 0/1/2/3.
-- T37 Sample GitHub Actions workflow + docs; verify a failing check on a real regression.
+- [x] T35 API tokens (hashed) + auth for CLI (`a7b8c9d0e1f2`, commit `c0521fa`).
+- [x] T36 `changeguard evaluate` with polling, readable summary, exit codes 0/1/2/3 (`cli/`, commit `9f6f6a9`).
+- [x] T37 Sample GitHub Actions workflow + docs (`.github/workflows/changeguard-example.yml`, `backend/sample_data/ci_demo.py`, commit `cb47adc`; local deterministic CLI exit-1/exit-0 verified; hosted failing check run pending publication).
 
 ## M7 UI (~6 days)
 - T38 Frontend scaffold + API client from OpenAPI + auth. T39 Project list/detail + document upload.
