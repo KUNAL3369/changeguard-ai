@@ -101,7 +101,7 @@ jobs:
 
       - name: Run deterministic replay gate demo
         working-directory: backend
-        run: uv run python sample_data/ci_demo.py --mode "${{ inputs.mode || 'demo-assert-both' }}"
+        run: uv run python -m sample_data.ci_demo --mode "${{ inputs.mode || 'demo-assert-both' }}"
 
   remote-gate:
     name: Remote ChangeGuard Gate
