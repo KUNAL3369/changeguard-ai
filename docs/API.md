@@ -124,12 +124,20 @@ repeat archive return 404. Archive preserves all records and documents.
 ## Phase 3+ (OUTLINE — finalize exact payloads at the start of each phase)
 All M3–M5 API endpoints above are implemented. See M6 CLI below.
 
-## CLI (M6) — `changeguard evaluate`
-Args (finalize in ticket): `--api-url`, `--project`, `--dataset`, `--candidate`, `--baseline` (defaults to
-project baseline), `--policy`, `--wait/--no-wait`, `--fail-on-review`.
-Exit codes (stable, documented): **0** release PASS · **1** release FAIL · **2** execution/config error ·
-**3** REVIEW_REQUIRED (unless `--fail-on-review`, then 1).
-Token from env var (e.g. CHANGEGUARD_TOKEN); never printed.
+### Personal API tokens (T35)
+
+- `POST /api-tokens` `{"name":"ci-runner"}` → `201 Created` `{id,name,token,created_at}` (requires a verified Supabase JWT; PATs return `403 jwt_required`; plaintext `cg_pat_...` returned once only; max 50 active tokens per owner).
+- `GET /api-tokens` → `200 OK` `{"items":[{id,name,created_at,last_used_at,revoked_at}],"total":N}` (paginated 50/200; requires JWT; metadata only).
+- `DELETE /api-tokens/{id}` → `204 No Content` (requires JWT; owner-scoped; foreign/missing returns `404`; idempotent revocation takes effect immediately).
+
+## CLI (M6) — `changeguard evaluate` (T36)
+Installed from `cli/` (`uv sync --frozen`):
+`changeguard evaluate --api-url <url> --project <uuid> --dataset <uuid> --candidate <uuid> [--baseline <uuid>] --policy <uuid> [--wait/--no-wait] [--poll-interval 2.0] [--timeout 600.0] [--fail-on-review]`
+
+- UUID-only selectors in M6; absent `--baseline` selects the project's sole `is_baseline=true` workflow (exits `2` if none).
+- `CHANGEGUARD_TOKEN` env var supplies the bearer PAT (never printed or echoed; redirects disabled; plain HTTP restricted to loopback).
+- `--no-wait` submits both runs, prints `NOT_EVALUATED`, and exits `2` (never `0` without a release decision).
+- Exit codes (stable): **0** release `PASS` · **1** release `FAIL` · **2** execution/config/network/timeout/`--no-wait` error · **3** `REVIEW_REQUIRED` (unless `--fail-on-review`, then **1**).
 
 ## Proposed Endpoints (PROPOSED, needs approval)
 - `POST /evaluation-runs/{id}/cancel` — Cancel run (if PENDING/RUNNING) [PROPOSED, needs approval]

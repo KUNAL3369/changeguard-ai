@@ -86,6 +86,8 @@ Optional fields (e.g. tax_amount on a tax-free invoice) use null in expected out
 - `96c8f5d91e64` (T32) adds `release_policies` (`project_id`, `name`, `rules` JSONB, `enabled`) and
   `release_decisions` (`UNIQUE(comparison_id)`, restrictive FKs to `comparisons` and `release_policies`,
   immutable `policy_snapshot` JSONB, `decision`, `reasons` JSONB).
+- `a7b8c9d0e1f2` (T35) adds `api_tokens` (`id`, `owner_id` indexed, `name` nonempty check,
+  `token_hash` `UNIQUE(token_hash)` 64-char SHA-256 hex check, `created_at`, `last_used_at`, `revoked_at`).
 - Historical references use restrictive deletes. The public API appends expected versions and
   dataset versions. It exposes no destructive history operation.
 - Writers lock the project row before locking case rows. Dataset creation locks selected cases in
