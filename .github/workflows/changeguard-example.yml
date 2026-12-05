@@ -1,0 +1,145 @@
+name: ChangeGuard Regression Gate (Example)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Execution mode: demo-assert-both (safe green), demo-fail (intentional exit 1), or remote"
+        required: true
+        default: "demo-assert-both"
+        type: choice
+        options:
+          - demo-assert-both
+          - demo-fail
+          - remote
+      project_id:
+        description: "Project UUID (remote mode only)"
+        required: false
+        type: string
+      dataset_id:
+        description: "Dataset version UUID (remote mode only)"
+        required: false
+        type: string
+      candidate_id:
+        description: "Candidate workflow version UUID (remote mode only)"
+        required: false
+        type: string
+      baseline_id:
+        description: "Optional baseline workflow version UUID (remote mode only)"
+        required: false
+        type: string
+      policy_id:
+        description: "Release policy UUID (remote mode only)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changeguard-example-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deterministic-demo:
+    name: Deterministic Replay Gate Demo
+    if: ${{ inputs.mode != 'remote' }}
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: changeguard
+          POSTGRES_PASSWORD: ci-demo-password
+          POSTGRES_DB: changeguard
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U changeguard -d changeguard"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      POSTGRES_USER: changeguard
+      POSTGRES_PASSWORD: ci-demo-password
+      POSTGRES_DB: changeguard
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      SECRET_KEY: ci-demo-local-secret
+      LOG_LEVEL: INFO
+      MAX_UPLOAD_MB: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Install CLI dependencies
+        working-directory: cli
+        run: uv sync --frozen
+
+      - name: Apply migrations
+        working-directory: backend
+        run: uv run alembic upgrade head
+
+      - name: Run deterministic replay gate demo
+        working-directory: backend
+        run: uv run python sample_data/ci_demo.py --mode "${{ inputs.mode || 'demo-assert-both' }}"
+
+  remote-gate:
+    name: Remote ChangeGuard Gate
+    if: ${{ inputs.mode == 'remote' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: cli/uv.lock
+
+      - name: Install CLI dependencies
+        working-directory: cli
+        run: uv sync --frozen
+
+      - name: Run changeguard evaluate
+        working-directory: cli
+        env:
+          CHANGEGUARD_TOKEN: ${{ secrets.CHANGEGUARD_TOKEN }}
+        run: |
+          args=(
+            evaluate
+            --api-url "${{ vars.CHANGEGUARD_API_URL }}"
+            --project "${{ inputs.project_id }}"
+            --dataset "${{ inputs.dataset_id }}"
+            --candidate "${{ inputs.candidate_id }}"
+            --policy "${{ inputs.policy_id }}"
+          )
+          if [ -n "${{ inputs.baseline_id }}" ]; then
+            args+=(--baseline "${{ inputs.baseline_id }}")
+          fi
+          uv run --frozen changeguard "${args[@]}"

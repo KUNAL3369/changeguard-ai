@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -462,3 +463,22 @@ def test_no_wait_timeout_failed_run_and_bad_server_responses() -> None:
         )
         == EXIT_ERROR
     )
+
+
+def test_github_workflows_safety() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    example_text = (repo_root / ".github" / "workflows" / "changeguard-example.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "workflow_dispatch:" in example_text
+    assert "\n  push:" not in example_text
+    assert "\n  pull_request:" not in example_text
+    assert 'default: "demo-assert-both"' in example_text
+    assert "permissions:\n  contents: read" in example_text
+    assert "secrets.CHANGEGUARD_TOKEN" in example_text
+    assert "cg_pat_" not in example_text
+
+    ci_text = (repo_root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "lint-and-test:" in ci_text
+    assert "cli-lint-and-test:" in ci_text
+    assert "cg_pat_" not in ci_text
