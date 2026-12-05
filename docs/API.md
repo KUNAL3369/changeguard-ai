@@ -139,6 +139,11 @@ Installed from `cli/` (`uv sync --frozen`):
 - `--no-wait` submits both runs, prints `NOT_EVALUATED`, and exits `2` (never `0` without a release decision).
 - Exit codes (stable): **0** release `PASS` · **1** release `FAIL` · **2** execution/config/network/timeout/`--no-wait` error · **3** `REVIEW_REQUIRED` (unless `--fail-on-review`, then **1**).
 
+## Frontend calling patterns (M7 — `frontend/`)
+- Types generated directly from FastAPI OpenAPI (`frontend/openapi.json` → `frontend/src/api/schema.d.ts` via `npm run generate:api`).
+- Calls `/api/v1/*` via `ChangeGuardApiClient` (`frontend/src/api/client.ts`) using `Authorization: Bearer <Supabase JWT>`, `redirect: "manual"`, error-envelope parsing, secret redaction, and `401` sign-out callback.
+- On-demand PDF capabilities (`GET /documents/{id}/download`) resolve relative URLs against `VITE_API_BASE_URL` (or window origin) and are never persisted in browser storage.
+
 ## Proposed Endpoints (PROPOSED, needs approval)
 - `POST /evaluation-runs/{id}/cancel` — Cancel run (if PENDING/RUNNING) [PROPOSED, needs approval]
 - `DELETE /documents/{id}` — Delete document (soft) [PROPOSED, needs approval]

@@ -56,10 +56,12 @@ Verification evidence is in [PROGRESS.md](PROGRESS.md). The optional live Supaba
 - [x] T37 Sample GitHub Actions workflow + docs (`.github/workflows/changeguard-example.yml`, `backend/sample_data/ci_demo.py`, commit `cb47adc`; local deterministic CLI exit-1/exit-0 verified; hosted failing check run pending publication).
 
 ## M7 UI (~6 days)
-- T38 Frontend scaffold + API client from OpenAPI + auth. T39 Project list/detail + document upload.
-- T40 Test cases + expected values + dataset versions. T41 Workflow versions + run start/progress.
-- T42 Comparison screen (key screen; filters severity/field/classification/case).
-- T43 Failure detail (PDF + expected/baseline/candidate + evidence + reason) and report view.
+- [x] T38 Frontend scaffold + OpenAPI client + Supabase auth (`frontend/`, commit `842b17d`).
+- [x] T39 Project list/detail + archive + private PDF upload (`e0fca0a`).
+- [x] T40 Test cases + 7-field expected values + immutable datasets (`38c0b2f`).
+- [x] T41 Workflow versions + baseline selection + bounded run polling (`830da35`).
+- [x] T42 Comparison dashboard + URL-synced regression filters (`7fb3210`).
+- [x] T43 Failure detail + evidence triad + release decisions + escaped reports (`059fdee`).
 
 ## M8 Ship (~5 days)
 - T44 Dockerfiles (API, worker, frontend). T45 Deploy + env config. T46 Security review against ARCHITECTURE checklist.

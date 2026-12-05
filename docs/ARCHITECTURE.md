@@ -72,6 +72,7 @@ used, per-attempt logs). Retries only on transient errors (timeouts, 429, 5xx), 
 - `get_current_user` is a single dependency; tests override it. It dispatches `cg_pat_...` bearer tokens exclusively to hashed `api_tokens` lookup (no JWT fallback) and all other bearer tokens exclusively to Supabase JWT verification (no PAT fallback).
 - Every project-scoped query filters by owner_id. Other users' resources return 404.
 - CLI (M6): personal API tokens, stored hashed (table `api_tokens`). Creating, listing, and revoking tokens requires a verified Supabase JWT (`403 jwt_required` for PAT callers).
+- Frontend (M7): React + TS + Vite SPA (`frontend/`) authenticating with public Supabase anon key only; renders untrusted quotes/Markdown as escaped text, uses `redirect: "manual"`, and never persists signed PDF URLs.
 
 ## Security checklist
 M3 checks media type, PDF signature, parser metadata, and streamed byte count. The configurable

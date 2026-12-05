@@ -279,3 +279,16 @@ owns baseline execution-error release policy.
 | T37 | `cb47adc` | — | 512 (backend) + 5 (CLI) | `.github/workflows/changeguard-example.yml`, `ci.yml` CLI job, `ci_demo.py` deterministic harness |
 
 - Local deterministic replay (`v1 -> v2` exit 1 FAIL, `v1 -> v3` exit 0 PASS) verified against disposable PostgreSQL 16; hosted failing GitHub Actions run remains pending publication.
+
+### 2026-12-05 (M7 — T38–T43 React + TypeScript + Vite UI)
+
+| Ticket | Commit | Frontend Vitest | Summary |
+|---|---|---:|---|
+| T38 | `842b17d` | 2 | Vite + React + TS strict scaffold, OpenAPI `schema.d.ts`, `ChangeGuardApiClient`, Supabase/mock auth |
+| T39 | `e0fca0a` | 5 | Project CRUD, archived read-only enforcement, multipart PDF upload (409/413/415/422/503), 300s capability links |
+| T40 | `38c0b2f` | 6 | 7-field invoice expectation editor (`value`/`null`/`absent`), `PUT /expected` append, immutable dataset pins |
+| T41 | `830da35` | 7 | Immutable workflow versions, `mark-baseline`, `202 PENDING` run submission, bounded `AbortController` polling |
+| T42 | `7fb3210` | 9 | Comparison dashboard with pass-rate denominators, URL-synced regression filters, deep links |
+| T43 | `059fdee` | 11 | Failure drilldown, `VERIFIED`/`UNVERIFIED`/`NOT_PROVIDED` evidence triad, policy decisions, escaped reports |
+
+- Verified in isolated committed tree (`npm ci`, `npm run generate:api`, `tsc --noEmit`, `eslint .`, `vitest run` 11 passed, `vite build`), alongside M1–M6 backend (`512 passed`) and CLI (`5 passed`) regression suites. Live Supabase browser login and Playwright browser E2E remain unexecuted.
