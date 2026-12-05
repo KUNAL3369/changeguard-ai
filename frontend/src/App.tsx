@@ -6,7 +6,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { CasesDatasetsPage } from "./pages/CasesDatasetsPage";
+import { ComparisonDetailPage } from "./pages/ComparisonDetailPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { ProjectComparisonsPage } from "./pages/ProjectComparisonsPage";
 import { ProjectDetailPage } from "./pages/ProjectDetailPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { WorkflowsRunsPage } from "./pages/WorkflowsRunsPage";
@@ -27,6 +29,8 @@ export function AppRoutes() {
         <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
         <Route path="/projects/:projectId/cases" element={<CasesDatasetsPage />} />
         <Route path="/projects/:projectId/workflows" element={<WorkflowsRunsPage />} />
+        <Route path="/projects/:projectId/comparisons" element={<ProjectComparisonsPage />} />
+        <Route path="/comparisons/:comparisonId" element={<ComparisonDetailPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
