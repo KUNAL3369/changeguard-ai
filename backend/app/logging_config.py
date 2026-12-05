@@ -18,8 +18,9 @@ SENSITIVE_PATTERNS: list[Pattern[str]] = [
     # Signed download links can be logged as URL arguments.
     re.compile(r"(/api/v1/documents/[0-9a-f-]+/content\?)[^\s]+", re.IGNORECASE),
     re.compile(r"(/storage/v1/object/sign/[^?\s]+\?)[^\s]+", re.IGNORECASE),
-    # JWT tokens
+    # JWT tokens and Personal API Tokens
     re.compile(r"(Bearer\s+)[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+"),
+    re.compile(r"(cg_pat_)[A-Za-z0-9_-]+"),
     # Generic key=value patterns where value looks like a secret
     re.compile(r"([a-z_]*key[a-z_]*\s*[:=]\s*)[^\"'\s]{8,}", re.IGNORECASE),
 ]

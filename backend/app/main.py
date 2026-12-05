@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.errors import install_error_handlers
+from app.api.routes.api_tokens import router as api_tokens_router
 from app.api.routes.cases import router as cases_router
 from app.api.routes.comparisons import router as comparisons_router
 from app.api.routes.datasets import router as datasets_router
@@ -48,3 +49,4 @@ app.include_router(workflows_router, prefix="/api/v1")
 app.include_router(runs_router, prefix="/api/v1")
 app.include_router(comparisons_router, prefix="/api/v1")
 app.include_router(policies_router, prefix="/api/v1")
+app.include_router(api_tokens_router, prefix="/api/v1")
