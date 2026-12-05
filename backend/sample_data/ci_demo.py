@@ -11,8 +11,10 @@ from __future__ import annotations
 import argparse
 import os
 import secrets
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -21,12 +23,13 @@ from uuid import uuid4
 import httpx
 import jwt
 
-from sample_data.import_dataset import FIELD_SPECS, import_fixtures, read_fixtures
-
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BACKEND_DIR.parent
 CLI_DIR = REPO_ROOT / "cli"
 RECORDINGS_DIR = Path("sample_data/recordings")
+
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
 WORKFLOW_SCHEMA = {
     "type": "object",
@@ -101,10 +104,13 @@ def _run_cli_evaluate(
 
 
 def run_demo(*, mode: str, port: int, cli_cmd: list[str]) -> int:
+    from sample_data.import_dataset import FIELD_SPECS, import_fixtures, read_fixtures
+
     jwt_secret = secrets.token_hex(32)
     user_id = str(uuid4())
     test_jwt = _mint_ephemeral_test_jwt(jwt_secret, user_id)
     api_url = f"http://127.0.0.1:{port}"
+    temp_storage_dir = tempfile.mkdtemp(prefix="changeguard_ci_demo_")
 
     proc_env = os.environ.copy()
     proc_env["SUPABASE_AUTH_MODE"] = "hs256"
@@ -112,7 +118,7 @@ def run_demo(*, mode: str, port: int, cli_cmd: list[str]) -> int:
     proc_env["SUPABASE_JWT_SECRET"] = jwt_secret
     proc_env["SUPABASE_JWT_AUDIENCE"] = "authenticated"
     proc_env["STORAGE_MODE"] = "local"
-    proc_env.setdefault("STORAGE_LOCAL_ROOT", str(BACKEND_DIR / ".ci_demo_storage"))
+    proc_env.setdefault("STORAGE_LOCAL_ROOT", temp_storage_dir)
     if len(proc_env.get("SECRET_KEY", "")) < 32:
         proc_env["SECRET_KEY"] = secrets.token_hex(32)
 
@@ -258,6 +264,7 @@ def run_demo(*, mode: str, port: int, cli_cmd: list[str]) -> int:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        shutil.rmtree(temp_storage_dir, ignore_errors=True)
 
 
 def main() -> int:
