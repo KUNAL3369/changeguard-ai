@@ -9,6 +9,7 @@ import { CasesDatasetsPage } from "./pages/CasesDatasetsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProjectDetailPage } from "./pages/ProjectDetailPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { WorkflowsRunsPage } from "./pages/WorkflowsRunsPage";
 
 export function AppRoutes() {
   return (
@@ -25,6 +26,7 @@ export function AppRoutes() {
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
         <Route path="/projects/:projectId/cases" element={<CasesDatasetsPage />} />
+        <Route path="/projects/:projectId/workflows" element={<WorkflowsRunsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
