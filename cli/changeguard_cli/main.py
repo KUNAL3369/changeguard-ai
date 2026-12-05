@@ -136,7 +136,7 @@ def run_evaluate(
             client.get_project(project_id)
 
             ds = client.get_dataset(dataset_id)
-            if ds.get("project_id") != project_id:
+            if "project_id" in ds and ds["project_id"] != project_id:
                 raise CliExecutionError("Dataset version does not belong to the specified project")
 
             pol = client.get_policy(policy_id)
