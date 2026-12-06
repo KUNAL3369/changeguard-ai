@@ -88,7 +88,7 @@ export function resolveApiBaseUrl(rawUrl: string | undefined): string {
 }
 
 export function resolveTrustedDownloadUrl(rawUrl: string, apiBaseUrl: string): string {
-  if (rawUrl.startsWith("/")) {
+  if (rawUrl.startsWith("/") && !rawUrl.startsWith("//")) {
     const origin = apiBaseUrl || (typeof window !== "undefined" ? window.location.origin : "");
     return `${origin}${rawUrl}`;
   }

@@ -7,6 +7,7 @@ import {
   ChangeGuardApiClient,
   redactSecrets,
   resolveApiBaseUrl,
+  resolveTrustedDownloadUrl,
 } from "./api/client";
 import { AuthProvider, type AuthAdapter, type AuthSession } from "./auth/AuthContext";
 import { AppRoutes } from "./App";
@@ -107,6 +108,8 @@ describe("T38 Frontend scaffold, API client, and auth", () => {
 
     expect(() => resolveApiBaseUrl("https://user:pass@api.example.com")).toThrow();
     expect(() => resolveApiBaseUrl("https://api.example.com/v1")).toThrow();
+    expect(() => resolveTrustedDownloadUrl("//evil.com/p", "")).toThrow();
+    expect(() => resolveTrustedDownloadUrl("javascript:alert(1)", "")).toThrow();
 
     // Network failure produces safe ApiClientError
     const netApi = new ChangeGuardApiClient({
