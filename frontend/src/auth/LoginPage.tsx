@@ -30,7 +30,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="main-content" style={{ maxWidth: "460px", marginTop: "3rem" }}>
+    <main className="main-content" style={{ maxWidth: "460px", marginTop: "3rem" }}>
       <div className="card">
         <h1>Sign in to ChangeGuard AI</h1>
         <p className="muted">
@@ -85,6 +85,6 @@ export function LoginPage() {
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }
