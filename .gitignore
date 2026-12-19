@@ -8,13 +8,27 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.venv/
+venv/
 .pytest_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 dist/
 build/
 *.egg-info/
 .uv/
+
+# TypeScript / Frontend caches
+*.tsbuildinfo
+
+# Local workspace notes & personal files
+agent.md
+session.md
+M*_REMAINING_PROMPT.md
+M*_EXECUTION_STATE.md
+M*_MASTER_IMPLEMENTATION_PROMPT.md
+Kunal_Prabhakar_ArkOne_Resume.pdf
 
 # IDE
 .idea/
