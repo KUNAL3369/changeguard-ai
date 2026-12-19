@@ -1,238 +1,185 @@
-# ChangeGuard AI
+<div align="center">
 
-Release-readiness tool for AI document-extraction workflows (invoices first).
-Replay → Evaluate → Compare → Explain → Decide.
+# 🛡️ ChangeGuard AI
 
-## Quick Start (Local Development)
+**Release-readiness and regression-gating platform for AI document-extraction workflows.**
 
-### Prerequisites
-- Docker & Docker Compose
-- [uv](https://docs.astral.sh/uv/) (Python package manager)
-- Git
+Built to simulate how AI engineering teams catch prompt, model, and schema regressions before shipping using deterministic field-level evaluation, baseline-vs-candidate diffs, and CI/CD policy gates.
 
-### Setup
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL%2016-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-```bash
-# 1. Clone the repository
-git clone <your-repo-url>
-cd changeguard-ai
+</div>
 
-# 2. Copy environment template and fill in values
-cp .env.example .env
-# Edit .env with your values (required: POSTGRES_PASSWORD, SECRET_KEY)
+---
 
-# 3. Start PostgreSQL
-docker compose up -d db
+## 🧠 The Problem It Solves
 
-# 4. Install dependencies
-cd backend
-uv sync
+Changing a prompt, model version, or extraction schema can silently break invoice totals, dates, or line items on edge-case PDFs. Standard LLM evals rely on vague scores instead of deterministic pass/fail checks tied to release gates.
 
-# 5. Run database migrations
-uv run alembic upgrade head
+- Catches field-level regressions between a pinned baseline workflow and a candidate change
+- Separates deterministic evaluation logic from LLM provider calls (`mock`, `replay`, and `gemini`)
+- Enforces automated `PASS`, `FAIL`, and `REVIEW_REQUIRED` decisions in both the web dashboard and CI/CD
 
-# 6. Start the API server (port 8001 avoids port 8000 conflicts on Windows)
-uv run uvicorn app.main:app --reload --port 8001
+---
 
-# 7. Verify health endpoints (in another terminal)
-curl.exe http://localhost:8001/health
-# {"status":"ok"}
+## 🔥 Key Highlights
 
-curl.exe http://localhost:8001/ready
-# {"status":"ready","checks":{"database":"ok"}}
+- **Pure Python evaluation core (`backend/app/core/`)** — isolates normalizers, JSON schema checks, regression classification, and policy decisions from database and HTTP layers
+- **Deterministic replay & mock adapters** — runs repeatable evaluations against recorded invoice outputs (`sample_data/recordings/`) without needing live LLM API keys
+- **Scoped CI/CD CLI (`changeguard`)** — Typer CLI authenticates with API tokens and returns stable exit codes (`0` pass, `1` fail, `2` error, `3` review required) for GitHub Actions gating
+- **Evidence-linked failure drilldowns** — traces each failed field back to expected ground truth, baseline vs. candidate outputs, and PDF evidence quotes
+- **Private document storage & JWT auth** — supports local filesystem or private Supabase Storage buckets with JWKS/HS256 JWT verification
 
-# 8. Run tests
-uv run pytest -v
+---
+
+## ✨ Features
+
+| Feature | Description |
+|---|---|
+| 📁 **Projects & Datasets** | Organize PDF documents, ground-truth test cases, and versioned datasets |
+| ⚙️ **Workflow Versioning** | Register baseline and candidate workflows with model, prompt, and schema configs |
+| 🧪 **Evaluation Runs** | Execute runs across `mock`, `replay`, or live `gemini` adapters with retry handling |
+| 🔍 **Regression Comparisons** | Classify every field as `IMPROVED`, `UNCHANGED_PASS`, `UNCHANGED_FAIL`, or `REGRESSION` |
+| 🚦 **Release Policies & Reports** | Evaluate pass-rate thresholds and severity rules into auditable decision reports |
+| 🤖 **CI/CD CLI Gate** | Trigger and poll candidate-vs-baseline evaluations directly from GitHub Actions |
+
+---
+
+## 🏗️ How It Works
+
+```
+Upload PDFs & Ground Truth Cases
+        │
+        ▼
+Run Baseline & Candidate Workflows (mock / replay / gemini)
+        │
+        ▼
+Normalize & Validate Fields (core/normalizers.py + core/case_checks.py)
+        │
+        ▼
+Compare Field Results & Apply Release Policy
+        ├── PASS (exit 0)             →  Approve workflow release
+        ├── REVIEW_REQUIRED (exit 3)  →  Flag for human inspection in UI
+        └── FAIL (exit 1)             →  Block merge in CI & inspect failure diff
 ```
 
-### Environment Variables
+---
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `POSTGRES_USER` | Yes | PostgreSQL username |
-| `POSTGRES_PASSWORD` | Yes | PostgreSQL password (no default) |
-| `POSTGRES_DB` | Yes | PostgreSQL database name |
-| `POSTGRES_HOST` | No | PostgreSQL host (default: localhost) |
-| `POSTGRES_PORT` | No | PostgreSQL host port (default: 5433, avoids native port 5432 collision) |
-| `SECRET_KEY` | Yes | Application secret key (min 32 chars) |
-| `LOG_LEVEL` | No | Log level (default: INFO) |
-| `MAX_UPLOAD_MB` | No | Max PDF size in MiB (default 10) |
-| `SUPABASE_AUTH_MODE`, `SUPABASE_URL` | Protected routes | `jwks` or legacy `hs256`, with an HTTPS project origin |
-| `SUPABASE_JWT_AUDIENCE`, `SUPABASE_JWT_SECRET` | Mode dependent | Audience defaults to `authenticated`. Supply a shared secret only for `hs256`. |
-| `STORAGE_MODE`, `STORAGE_LOCAL_ROOT` | Local PDF storage | Choose `local` and a private absolute directory outside a web root. |
-| `SUPABASE_STORAGE_BUCKET`, `SUPABASE_STORAGE_KEY` | Supabase PDF storage | Choose `STORAGE_MODE=supabase` and supply a private bucket and server key. |
+## 🧰 Tech Stack
 
-Health and readiness probes work without Supabase. Use project-specific settings for a live smoke
-test. Keep `SECRET_KEY`, the JWT shared secret, and the storage server key on the API host.
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, React Router |
+| Backend | FastAPI, Python 3.12, Uvicorn, Pydantic v2 |
+| Database & ORM | PostgreSQL 16, SQLAlchemy 2.0 (sync), psycopg 3, Alembic |
+| Auth & Storage | Supabase Auth (JWKS / HS256 JWT), API Tokens, Local / Supabase Storage |
+| AI Providers | Gemini adapter, deterministic Replay & Mock adapters |
+| CLI & CI/CD | Typer, httpx, GitHub Actions, Docker Compose |
+| Testing & Quality | pytest, Vitest, Testing Library, Playwright, axe-core, Ruff, ESLint |
 
-### Project Structure
+---
+
+## 📁 Project Structure
 
 ```
 changeguard-ai/
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
-├── README.md
-├── CLAUDE.md
-├── docs/
-│   ├── PRD.md
-│   ├── ARCHITECTURE.md
-│   ├── DECISIONS.md
-│   ├── BACKLOG.md
-│   ├── PROGRESS.md
-│   ├── DATA_MODEL.md
-│   ├── API.md
-│   ├── EVALUATION_ENGINE.md
-│   └── SAMPLE_DATA.md
-└── backend/
-    ├── pyproject.toml
-    ├── Dockerfile
-    ├── .dockerignore
-    ├── alembic.ini
-    ├── alembic/
-    │   ├── env.py
-    │   ├── script.py.mako
-    │   └── versions/
-    ├── app/
-    │   ├── __init__.py
-    │   ├── main.py
-    │   ├── config.py
-    │   ├── api/
-    │   │   ├── __init__.py
-    │   │   └── routes/
-    │   │       ├── __init__.py
-    │   │       └── health.py
-    │   ├── db/
-    │   │   ├── __init__.py
-    │   │   ├── base.py
-    │   │   └── session.py
-    │   ├── core/             # Pure evaluation engine
-    │   ├── adapters/         # Private storage
-    │   ├── models/           # SQLAlchemy records
-    │   └── services/         # Projects, documents, cases, datasets
-    └── tests/
-        ├── __init__.py
-        ├── conftest.py
-        ├── test_health.py
-        └── test_db.py
+├── backend/          # FastAPI API, pure evaluation core, adapters, Alembic, pytest suite
+├── frontend/         # React + TypeScript dashboard, Vitest unit tests, Playwright E2E
+├── cli/              # `changeguard` Typer CLI for CI/CD regression gating
+├── docs/             # Architecture, API contracts, data model, evaluation engine specs
+├── .github/          # CI workflow and example ChangeGuard regression-gate workflow
+└── docker-compose.yml
 ```
 
-### Commands Reference
+---
+
+## 🚀 Run Locally
 
 ```bash
-# Start database
+git clone https://github.com/KUNAL3369/changeguard-ai.git
+cd changeguard-ai
+cp .env.example .env
+```
+
+Fill in required values in `.env` (minimum for local backend + DB):
+
+```env
+POSTGRES_USER=changeguard
+POSTGRES_PASSWORD=your_local_password
+POSTGRES_DB=changeguard
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5433
+SECRET_KEY=your_32_plus_char_secret_key
+STORAGE_MODE=local
+STORAGE_LOCAL_ROOT=./local_storage
+GEMINI_API_KEY=optional_for_live_gemini_runs
+```
+
+Start PostgreSQL, run migrations, and launch the API + frontend:
+
+```bash
+# 1. Start PostgreSQL
 docker compose up -d db
 
-# Stop database
-docker compose stop db
+# 2. Start Backend API (port 8000 matches Vite's /api proxy)
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000
 
-# View database logs
-docker compose logs db
-
-# Run migrations
-cd backend && uv run alembic upgrade head
-
-# Create new migration
-cd backend && uv run alembic revision --autogenerate -m "description"
-
-# Downgrade one revision
-cd backend && uv run alembic downgrade -1
-
-# Run server
-cd backend && uv run uvicorn app.main:app --reload
-
-# Run tests
-cd backend && uv run pytest -v
-
-# Lint
-cd backend && uv run ruff check .
-
-# Format
-cd backend && uv run ruff format .
+# 3. Start Frontend (in a new terminal)
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
 ```
 
-### Local Docker verification and development
+Frontend `.env.local` variables (when connecting to Supabase Auth):
 
-Both profiles use a disposable PostgreSQL 16 instance on a private network with no host database
-port. Set a dedicated local `CHANGEGUARD_LOCAL_DB_PASSWORD` for the profiles. Use a new random
-value intended only for this database. The backend generates its application key at container
-startup. The existing `db` service and host-Python workflow continue to use their existing
-configuration.
-
-Complete the initial local .env setup above so Compose can parse the default db service.
-For example, in PowerShell:
-
-```powershell
-$env:CHANGEGUARD_LOCAL_DB_PASSWORD = [Guid]::NewGuid().ToString("N")
-docker compose --profile verify build verify
-docker compose --profile verify run --rm verify
+```env
+VITE_API_BASE_URL=
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-public-anon-key
 ```
 
-The verification image includes a snapshot of the source and frozen dependencies. It runs
-Alembic, Ruff, and pytest without mounting the host backend. Build again after source or
-dependency changes. On Windows, a checkout made with `core.autocrlf=false` preserves the committed
-synthetic manifest bytes used by the reproducibility test. To run only the sample-data tests from
-the built image, use
-`docker compose --profile verify run --rm verify pytest -v tests/test_sample_data.py`.
+Open [http://localhost:5173](http://localhost:5173) for the web dashboard and [http://localhost:8000/docs](http://localhost:8000/docs) for the FastAPI Swagger docs.
 
-For live reload, use Docker Compose **2.22.0 or later** with the same local database password:
+---
 
-```bash
-docker compose --profile dev watch dev
-```
+## 🎯 Why This Project Matters
 
-The API listens on `http://127.0.0.1:8001`. Compose Watch syncs backend files into the container
-and excludes local environment files. `.env.example` remains a shareable template. Use Watch
-for edits on Windows and rebuild the image when dependencies change.
+- **Clean architectural boundaries** — keeps `app/core/` pure Python with zero database or HTTP imports, verified by dedicated boundary tests (`test_core_boundary.py`)
+- **Reproducible AI testing** — uses synthetic invoice PDFs, recorded outputs, and `Decimal`-precise pass-rate math so regression checks stay deterministic
+- **Full-stack + CLI delivery** — pairs a React/TypeScript review UI with a FastAPI backend and a `changeguard` CLI built for automated PR gating
 
-The two profiles share the disposable database within a Compose project. Stop it once you have
-finished using both profiles with `docker compose stop profile-db`. Its temporary database storage
-is cleared when the service stops. Keep persistent development data in the existing `db` service.
+---
 
-### Import the synthetic invoice dataset
+## 🔮 Planned Improvements
 
-Start a migrated API with JWT verification and private storage configured. In the backend
-directory, set `CHANGEGUARD_TOKEN` in the environment to an authenticated user's access token and run:
+- [ ] Add live hosted demo deployment with pre-seeded read-only showcase project
+- [ ] Support additional document types beyond invoices (receipts, purchase orders)
+- [ ] Add OpenAI and Anthropic provider adapters alongside Gemini
+- [ ] Export comparison decision reports as downloadable JSON and PDF summaries
 
-```powershell
-uv run --frozen python sample_data/import_dataset.py --api-url http://127.0.0.1:8001
-```
+---
 
-Each import creates a new project and verifies 25 pinned cases. Archive preserves uploaded
-documents and version history. The M3 API has no permanent document deletion. If an upload or
-database operation has an ambiguous outcome and cleanup fails, an operator may need to reconcile
-private objects against database records. [API contracts](docs/API.md) · [Synthetic data](docs/SAMPLE_DATA.md)
+## 📬 Let's Connect
 
-### Health Endpoints
+🟢 **Open to:** Frontend Engineer · Product Engineer · Internal Tools Developer · Startup Software Engineer · AI Application Developer (entry-level & early-stage startups)
 
-- `GET /health` — Liveness probe (200 OK, no DB check)
-- `GET /ready` — Readiness probe (200 OK with DB, 503 without DB)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Kunal%20Prabhakar-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/prabhakarkunal)
+[![Email](https://img.shields.io/badge/Email-kunal.prabhakar3082%40gmail.com-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:kunal.prabhakar3082@gmail.com)
 
-### API Documentation
+---
 
-- Swagger UI: http://localhost:8001/docs
-- ReDoc: http://localhost:8001/redoc
+<div align="center">
 
-## Architecture Overview
+⭐ **Found this useful? Star the repo - it helps others discover it.**
 
-Modular monolith with clear layer separation:
-
-- **API Routes** (`app/api/routes/`) — Thin HTTP layer, validation, delegation
-- **Services** (`app/services/`) — Orchestration and DB access
-- **Core** (`app/core/`) — Pure Python evaluation engine
-- **Adapters** (`app/adapters/`) — Private PDF storage for M3
-- **DB** (`app/db/`) — SQLAlchemy models, Alembic migrations
-- **Worker** (`app/worker/`) — Background run executor (later)
-
-## Development Notes
-
-- Python 3.12+
-- Sync SQLAlchemy 2.x + psycopg 3 (no async)
-- Pydantic v2 for settings and schemas
-- Ruff for linting/formatting
-- pytest with real PostgreSQL test database
-- No hardcoded secrets; `.env` is gitignored
-
-## License
-
-MIT (or your choice)
+</div>
